@@ -21,12 +21,12 @@ HOSPITAL_ADDRESS = "D. NO. 45-47-36/2/2, Madeti Gardens, Akkayyapalem, Visakhapa
 HOSPITAL_CONTACT = "Contact : 9090324252"
 OWNER_WHATSAPP = "919090324252"
 
-# Staff Login PINs (can also be overridden in Streamlit Secrets under [staff_pins])
+# Exact Staff PINs requested
 DEFAULT_STAFF_PINS = {
-    "Sharon": "1111",
-    "Venkatalakshmi": "2222",
-    "Eswara Rao": "3333",
-    "Dr K.V.Ram Kumar": "9999",
+    "Sharon": "5555",
+    "Venkatalakshmi": "6666",
+    "Eswara Rao": "2222",
+    "Dr K.V.Ram Kumar": "1111",
 }
 DOCTOR_LIST = ["Dr K.V.Ram Kumar", "Duty Doctor", "Referral Doctor"]
 
@@ -60,8 +60,7 @@ def is_within_1_month(date_str: str) -> bool:
     d = parse_ddmmyyyy(date_str)
     if not d:
         return True
-    cutoff = now_ist().date() - timedelta(days=31)
-    return d >= cutoff
+    return d >= (now_ist().date() - timedelta(days=31))
 
 
 @st.cache_data(show_spinner=False)
@@ -150,10 +149,6 @@ def zint(val) -> int:
     return int(val) if val is not None else 0
 
 
-def zfloat(val) -> float:
-    return float(val) if val is not None else 0.0
-
-
 def calc_stay_days(admit_ddmmyyyy: str, dis_ddmmyyyy: str) -> int:
     d1 = parse_ddmmyyyy(admit_ddmmyyyy)
     d2 = parse_ddmmyyyy(dis_ddmmyyyy)
@@ -162,13 +157,25 @@ def calc_stay_days(admit_ddmmyyyy: str, dis_ddmmyyyy: str) -> int:
     return 1
 
 
+def suggest_next_ip(patients_list: list) -> str:
+    yr = now_ist().strftime("%Y")
+    max_n = 0
+    for p in patients_list:
+        s = str(p.get("ip_no", ""))
+        if s.startswith(f"IP-{yr}"):
+            tail = s.replace(f"IP-{yr}", "")
+            if tail.isdigit():
+                max_n = max(max_n, int(tail))
+    return f"IP-{yr}{max_n + 1:03d}"
+
+
 def go_to_page(page_name: str):
     st.session_state["nav_page"] = page_name
     st.rerun()
 
 
 def render_back_bar(current_title: str):
-    b1, b2 = st.columns([1.2, 6.8])
+    b1, b2 = st.columns([1.3, 6.7])
     with b1:
         if st.button("⬅️ Back to Home", key=f"back_{current_title}", use_container_width=True):
             go_to_page("🏠 Home (Beds & Admit)")
@@ -201,10 +208,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str):
       th {{ background: #f1f5f9; font-weight: 700; }}
       .r {{ text-align: right; }}
       .sig {{ display: flex; justify-content: space-between; margin-top: 28px; font-size: 12px; font-weight: 700; color: #111827; }}
-      @media print {{
-        .no-print {{ display: none !important; }}
-        body {{ padding: 0; }}
-      }}
+      @media print {{ .no-print {{ display: none !important; }} body {{ padding: 0; }} }}
     </style>
     </head>
     <body>
@@ -221,10 +225,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str):
           </div>
         </div>
         {body_html}
-        <div class="sig">
-          <span>Reception / Cashier Sign</span>
-          <span>Authorized Signatory / Doctor</span>
-        </div>
+        <div class="sig"><span>Reception / Cashier Sign</span><span>Authorized Signatory / Doctor</span></div>
       </div>
     </body>
     </html>
@@ -232,104 +233,94 @@ def render_print_html(title: str, body_html: str, logo_b64: str):
     components.html(html, height=560, scrolling=True)
 
 
-# ---------------- GLOBAL DARK MODE + CLEAN STYLING ----------------
-st.markdown(
+# ---------------- THEME TOGGLE (DEFAULT DARK, POLISHED LIGHT MODE) ----------------
+if "ui_theme" not in st.session_state:
+    st.session_state["ui_theme"] = "Dark"
+
+is_dark = st.session_state["ui_theme"] == "Dark"
+
+if is_dark:
+    css_vars = """
+      --bg: #0b1120; --surface: #111827; --input-bg: #0f172a;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+      --btn-sec-bg: #1e293b; --btn-sec-text: #f8fafc; --btn-sec-border: #475569;
+      --vac-bg: #052e16; --vac-bdr: #22c55e; --occ-bg: #450a0a; --occ-bdr: #ef4444; --ot-bg: #172554; --ot-bdr: #3b82f6;
+      --banner-bg: linear-gradient(90deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%);
     """
+else:
+    css_vars = """
+      --bg: #f1f5f9; --surface: #ffffff; --input-bg: #ffffff;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+      --btn-sec-bg: #ffffff; --btn-sec-text: #0f172a; --btn-sec-border: #94a3b8;
+      --vac-bg: #dcfce7; --vac-bdr: #16a34a; --occ-bg: #fee2e2; --occ-bdr: #dc2626; --ot-bg: #dbeafe; --ot-bdr: #2563eb;
+      --banner-bg: linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 50%, #1e3a8a 100%);
+    """
+
+st.markdown(
+    f"""
     <style>
-      /* Force Dark Mode Palette across app */
-      html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"], .stApp {
-        background-color: #0b1120 !important;
-        color: #f1f5f9 !important;
-      }
-      header[data-testid="stHeader"] {
-        background: transparent !important;
-      }
-      /* Hide top-right toolbar icons except 3-dots menu */
-      div[data-testid="stToolbarActions"],
-      button[data-testid="stHeaderActionButton"],
-      a[data-testid="stHeaderActionButton"],
-      .stAppDeployButton,
-      [data-testid="stDecoration"] {
+      :root {{ {css_vars} }}
+      html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"], .stApp {{
+        background-color: var(--bg) !important;
+        color: var(--text) !important;
+      }}
+      header[data-testid="stHeader"] {{ background: transparent !important; }}
+      div[data-testid="stToolbarActions"], button[data-testid="stHeaderActionButton"],
+      a[data-testid="stHeaderActionButton"], .stAppDeployButton, [data-testid="stDecoration"] {{
         display: none !important;
-      }
+      }}
+      .block-container {{ padding-top: 2.0rem !important; padding-bottom: 1.5rem !important; max-width: 1300px; }}
 
-      .block-container {
-        padding-top: 2.1rem !important;
-        padding-bottom: 1.5rem !important;
-        max-width: 1300px;
-      }
+      .hosp-banner {{
+        display: flex; align-items: center; justify-content: center; text-align: center; gap: 20px;
+        background: var(--banner-bg); border: 2px solid #2563eb; border-radius: 12px;
+        padding: 15px 22px; margin: 2px auto 10px auto; box-shadow: 0 4px 12px rgba(15,23,42,0.22);
+      }}
+      .hosp-name {{ font-size: 31px; font-weight: 900; color: #ffffff; margin: 0; line-height: 1.2; }}
+      .hosp-addr {{ font-size: 13.5px; color: #e2e8f0; margin: 4px 0 0 0; line-height: 1.35; }}
 
-      /* Centered Large Banner */
-      .hosp-banner {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        gap: 20px;
-        background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%);
-        border: 2px solid #3b82f6;
-        border-radius: 12px;
-        padding: 16px 24px;
-        margin: 2px auto 12px auto;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-      }
-      .hosp-name {
-        font-size: 32px;
-        font-weight: 900;
-        color: #ffffff;
-        margin: 0;
-        line-height: 1.2;
-      }
-      .hosp-addr {
-        font-size: 14px;
-        color: #dbeafe;
-        margin: 5px 0 0 0;
-        line-height: 1.4;
-      }
+      /* Fix buttons in BOTH Dark and Light modes */
+      button[kind="secondary"], .stButton > button:not([kind="primary"]) {{
+        background-color: var(--btn-sec-bg) !important;
+        color: var(--btn-sec-text) !important;
+        border: 1px solid var(--btn-sec-border) !important;
+        font-weight: 600 !important;
+      }}
+      button[kind="secondary"]:hover, .stButton > button:not([kind="primary"]):hover {{
+        border-color: #2563eb !important;
+        color: #2563eb !important;
+      }}
 
-      /* Dark-mode friendly Bed Cards */
-      .bed-card {
-        border-radius: 8px;
-        padding: 9px 11px;
-        margin-bottom: 8px;
-        border: 1.5px solid #334155;
-        font-size: 12.5px;
-        line-height: 1.4;
-        color: #f8fafc !important;
-      }
-      .bed-vacant { background: #052e16; border-color: #22c55e; }
-      .bed-occ    { background: #450a0a; border-color: #ef4444; }
-      .bed-ot     { background: #172554; border-color: #3b82f6; }
+      /* Fix inputs & disabled inputs in BOTH modes */
+      input, textarea, select, [data-baseweb="select"] > div {{
+        background-color: var(--input-bg) !important;
+        color: var(--text) !important;
+        border-color: var(--border) !important;
+      }}
+      input::placeholder, textarea::placeholder {{ color: var(--muted) !important; opacity: 1 !important; }}
 
-      /* Dark Form Containers & Watermark Placeholders */
-      div[data-testid="stForm"] {
-        background-color: #111827 !important;
-        border: 1px solid #1e293b !important;
+      div[data-testid="stForm"] {{
+        background-color: var(--surface) !important;
+        border: 1px solid var(--border) !important;
         border-radius: 10px;
         padding: 14px !important;
-      }
-      input, textarea, select {
-        background-color: #0f172a !important;
-        color: #f8fafc !important;
-      }
-      input::placeholder, textarea::placeholder {
-        color: #64748b !important;
-        opacity: 1 !important;
-      }
+      }}
 
-      /* WhatsApp Button */
-      .wa-btn {
-        display: inline-block;
-        background: #16a34a;
-        color: #ffffff !important;
-        font-weight: 700;
-        padding: 9px 16px;
-        border-radius: 8px;
-        text-decoration: none;
-        font-size: 14px;
-        border: 1px solid #22c55e;
-      }
-      .wa-btn:hover { background: #15803d; }
+      .bed-card {{
+        border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;
+        border: 1.5px solid var(--border); font-size: 12.5px; line-height: 1.4;
+        color: var(--text) !important;
+      }}
+      .bed-vacant {{ background: var(--vac-bg); border-color: var(--vac-bdr); }}
+      .bed-occ    {{ background: var(--occ-bg); border-color: var(--occ-bdr); }}
+      .bed-ot     {{ background: var(--ot-bg); border-color: var(--ot-bdr); }}
+
+      .wa-btn {{
+        display: inline-block; background: #16a34a; color: #ffffff !important;
+        font-weight: 700; padding: 9px 16px; border-radius: 8px; text-decoration: none;
+        font-size: 14px; border: 1px solid #22c55e;
+      }}
+      .wa-btn:hover {{ background: #15803d; }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -337,9 +328,9 @@ st.markdown(
 
 logo_b64 = get_logo_b64()
 logo_html = (
-    f'<img src="data:image/png;base64,{logo_b64}" style="width:82px;height:82px;object-fit:contain;background:#fff;border-radius:50%;padding:3px;flex-shrink:0;" />'
+    f'<img src="data:image/png;base64,{logo_b64}" style="width:80px;height:80px;object-fit:contain;background:#fff;border-radius:50%;padding:3px;flex-shrink:0;" />'
     if logo_b64
-    else '<div style="width:76px;height:76px;border:2.5px solid #60a5fa;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;color:#dc2626;font-size:24px;flex-shrink:0;">LG</div>'
+    else '<div style="width:74px;height:74px;border:2.5px solid #60a5fa;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;color:#dc2626;font-size:24px;flex-shrink:0;">LG</div>'
 )
 
 st.markdown(
@@ -355,7 +346,22 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ---------------- LOGIN GATE (LOCKED STAFF NAME) ----------------
+# Theme toggle row
+t_col1, t_col2 = st.columns([8.2, 1.8])
+with t_col2:
+    theme_choice = st.radio(
+        "Theme",
+        ["Dark", "Light"],
+        index=0 if is_dark else 1,
+        horizontal=True,
+        label_visibility="collapsed",
+        key="theme_radio",
+    )
+    if theme_choice != st.session_state["ui_theme"]:
+        st.session_state["ui_theme"] = theme_choice
+        st.rerun()
+
+# ---------------- LOGIN GATE (LOCKED STAFF NAME + REQUESTED PINS) ----------------
 staff_pins = get_staff_pins()
 if "locked_staff" not in st.session_state:
     st.markdown("### 🔐 Reception / Staff Login")
@@ -436,7 +442,7 @@ admitted_pts = [p for p in patients if str(p.get("status", "")).strip() == "Admi
 cur_page = st.session_state["nav_page"]
 
 # ==============================================================================
-# PAGE 1: HOME (20 BEDS + OT & NEW ADMISSION)
+# PAGE 1: HOME (20 BEDS + OT & NEW ADMISSION WITH MANUAL IP NUMBER)
 # ==============================================================================
 if cur_page == "🏠 Home (Beds & Admit)":
     st.subheader("Floor-Wise Rooms & Beds (20 Beds + OT)")
@@ -453,7 +459,7 @@ if cur_page == "🏠 Home (Beds & Admit)":
             stt = str(rm.get("status", "Vacant")).strip()
             cip = str(rm.get("current_ip_no", "")).strip()
             pt_match = next((p for p in admitted_pts if p.get("ip_no") == cip), None)
-            pt_label = f"<br/><span style='color:#fde047;'><b>{cip}</b> — {pt_match.get('patient_name')}</span>" if pt_match else ""
+            pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}" if pt_match else ""
             css_cls = "bed-ot" if uid == "OT" else ("bed-occ" if stt == "Occupied" else "bed-vacant")
             badge = "🔵 OT" if uid == "OT" else ("🔴 Occupied" if stt == "Occupied" else "🟢 Vacant")
             with cols[idx % 4]:
@@ -470,7 +476,7 @@ if cur_page == "🏠 Home (Beds & Admit)":
                 )
 
     st.divider()
-    st.subheader("➕ New IP Admission")
+    st.subheader("➕ New IP Admission (Custom / Manual IP Number)")
     vacant_rooms = [
         r for r in rooms
         if str(r.get("status", "")).strip() != "Occupied" or str(r.get("unit_id", "")).strip() == "OT"
@@ -479,15 +485,17 @@ if cur_page == "🏠 Home (Beds & Admit)":
         f"{r.get('unit_id')} | {r.get('floor')} | {r.get('category')} (₹{int(num(r.get('daily_rate')))}/day)"
         for r in vacant_rooms
     ]
+    default_ip_suggestion = suggest_next_ip(patients)
 
     with st.form("admit_form", clear_on_submit=True):
-        a1, a2, a3, a4 = st.columns([2, 1, 1.5, 1.5])
+        a0, a1, a2, a3 = st.columns([1.3, 2, 1, 1.5])
+        custom_ip_no = a0.text_input("IP Number (Editable)*", value=default_ip_suggestion, placeholder="IP-2026001")
         pt_name = a1.text_input("Patient Name *", placeholder="Enter patient full name")
         age_sex = a2.text_input("Age / Sex *", placeholder="45 / M")
         phone = a3.text_input("Mobile Number", placeholder="9876543210")
-        doc_name = a4.selectbox("Consulting Doctor", DOCTOR_LIST)
 
-        b1, b2, b3 = st.columns([2.5, 1.2, 1.3])
+        b0, b1, b2, b3 = st.columns([1.5, 2.3, 1.2, 1.1])
+        doc_name = b0.selectbox("Consulting Doctor", DOCTOR_LIST)
         sel_room_lbl = b1.selectbox("Select Vacant Room / Bed *", room_options if room_options else ["No Vacant Rooms"])
         admit_dt = b2.date_input("Admit Date", value=now_ist().date(), format="DD-MM-YYYY")
         default_reg = int(rate_map.get("REG_FEE", 200))
@@ -499,9 +507,9 @@ if cur_page == "🏠 Home (Beds & Admit)":
         adv_phonepe = c3.number_input("Advance PhonePe (₹)", min_value=0, value=None, step=500, placeholder="0")
         override_rate = c4.number_input("Custom Room Rate/Day (₹)", min_value=0, value=None, step=500, placeholder="0")
 
-        if st.form_submit_button("✅ Save Admission & Generate IP Number", use_container_width=True):
-            if not pt_name.strip() or not room_options:
-                st.warning("Patient Name మరియు Vacant Room తప్పనిసరి.")
+        if st.form_submit_button("✅ Save Admission", use_container_width=True):
+            if not pt_name.strip() or not custom_ip_no.strip() or not room_options:
+                st.warning("IP Number, Patient Name మరియు Vacant Room తప్పనిసరి.")
             else:
                 unit_id = sel_room_lbl.split("|")[0].strip()
                 r_fee = zint(reg_amt)
@@ -510,6 +518,7 @@ if cur_page == "🏠 Home (Beds & Admit)":
                 c_rt = zint(override_rate)
                 res = api_call({
                     "action": "admit_patient",
+                    "ip_no": custom_ip_no.strip(),
                     "admit_date": fmt_ddmmyyyy(admit_dt),
                     "patient_name": pt_name.strip(),
                     "age_sex": age_sex.strip(),
@@ -555,7 +564,7 @@ if cur_page == "🏠 Home (Beds & Admit)":
         render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64)
 
 # ==============================================================================
-# PAGE 2: DAILY CHARGES (1 HOUR / 1 DAY / OT / ADVANCE) + EDIT/DELETE
+# PAGE 2: DAILY CHARGES (HOUR / DAY / OT / ADVANCE) + EDIT/DELETE
 # ==============================================================================
 elif cur_page == "💉 Daily Charges (Hour / Day / OT)":
     render_back_bar("💉 Daily Charges (1 Hour / 1 Day / OT) & Advance")
@@ -576,7 +585,6 @@ elif cur_page == "💉 Daily Charges (Hour / Day / OT)":
             "Lab / Scan": (0, "Test"),
             "Nursing / Extra": (0, "Day"),
         }
-
         e_type = st.selectbox("Select Charge / Entry Type", list(charge_defaults.keys()), key="etype_sel")
         def_rt, def_unit = charge_defaults[e_type]
         unit_choices = ["Hour", "Day", "Visit", "Test", "Fixed"]
@@ -622,11 +630,7 @@ elif cur_page == "💉 Daily Charges (Hour / Day / OT)":
         pt_entries = [x for x in entries if x.get("ip_no") == sel_ip]
         if pt_entries:
             st.markdown(f"#### Ledger for {cur_pt['ip_no']} — {cur_pt['patient_name']}")
-            st.dataframe(
-                pd.DataFrame(pt_entries),
-                use_container_width=True,
-                hide_index=True,
-            )
+            st.dataframe(pd.DataFrame(pt_entries), use_container_width=True, hide_index=True)
 
             with st.expander("✏️ Edit or 🗑️ Delete an Entry in this Ledger"):
                 ent_ids = [f"{x['entry_id']} | {x['date']} | {x['entry_type']} (₹{x['amount']})" for x in pt_entries]
@@ -751,7 +755,6 @@ elif cur_page == "🧾 Discharge & Re-Print":
                     else:
                         st.error(res.get("error"))
 
-    # Re-Print Selector (works both immediately after discharge AND for any historical record)
     if patients:
         st.divider()
         st.subheader("🖨️ Re-Print Admission Slip / Discharge Summary")
@@ -767,7 +770,7 @@ elif cur_page == "🧾 Discharge & Re-Print":
         rp_pt = next(p for p in patients if p["ip_no"] == rp_ip)
         rp_tx = [x for x in entries if x.get("ip_no") == rp_ip]
 
-        doc_choice = st.radio("Document Type", ["Admission Slip", "Discharge Summary & Final Bill"], horizontal=True)
+        doc_choice = st.radio("Document Type", ["Discharge Summary & Final Bill", "Admission Slip"], horizontal=True)
         if doc_choice == "Admission Slip":
             body = f"""
             <div class="doc-badge">IN-PATIENT ADMISSION SLIP (RE-PRINT)</div>
@@ -797,7 +800,7 @@ elif cur_page == "🧾 Discharge & Re-Print":
             b_due = n_pay - p_tot
 
             body = f"""
-            <div class="doc-badge">DISCHARGE SUMMARY & FINAL BILL</div>
+            <div class="doc-badge">DISCHARGE SUMMARY & FINAL BILL (RE-PRINT)</div>
             <table>
               <tr><th>IP Number</th><td><strong>{rp_pt['ip_no']}</strong></td><th>Room / Bed</th><td><strong>{rp_pt['unit_id']} ({rp_pt['room_category']})</strong></td></tr>
               <tr><th>Patient Name</th><td>{rp_pt['patient_name']}</td><th>Age / Sex</th><td>{rp_pt['age_sex']}</td></tr>
@@ -854,13 +857,8 @@ elif cur_page == "💸 Expenditure & Owner Handover":
             ex_pp = ex_p.number_input("PhonePe Paid (₹)", min_value=0, value=None, step=50, placeholder="0")
             if st.form_submit_button("💾 Save Expenditure", use_container_width=True):
                 res = api_call({
-                    "action": "add_expense",
-                    "date": ho_dt_str,
-                    "category": ex_cat,
-                    "description": ex_desc.strip(),
-                    "cash": zint(ex_cash),
-                    "phonepe": zint(ex_pp),
-                    "staff_name": active_staff,
+                    "action": "add_expense", "date": ho_dt_str, "category": ex_cat,
+                    "description": ex_desc.strip(), "cash": zint(ex_cash), "phonepe": zint(ex_pp), "staff_name": active_staff,
                 }, refresh_cache=True)
                 if res.get("ok"):
                     st.success("Expenditure saved!")
@@ -875,43 +873,23 @@ elif cur_page == "💸 Expenditure & Owner Handover":
                 h_val = zint(handed_amt)
                 pending = expected_cash - h_val
                 res = api_call({
-                    "action": "add_handover",
-                    "date": ho_dt_str,
-                    "staff_name": active_staff,
-                    "cash_collected": cash_in,
-                    "phonepe_collected": phonepe_in,
-                    "cash_expenses": cash_exp,
-                    "expected_cash": expected_cash,
-                    "handed_over_owner": h_val,
-                    "pending_cash": pending,
-                    "notes": ho_notes.strip(),
+                    "action": "add_handover", "date": ho_dt_str, "staff_name": active_staff,
+                    "cash_collected": cash_in, "phonepe_collected": phonepe_in, "cash_expenses": cash_exp,
+                    "expected_cash": expected_cash, "handed_over_owner": h_val, "pending_cash": pending, "notes": ho_notes.strip(),
                 }, refresh_cache=True)
                 if res.get("ok"):
                     st.session_state["last_ho_whatsapp"] = {
-                        "date": ho_dt_str,
-                        "staff": active_staff,
-                        "cash_in": int(cash_in),
-                        "phonepe_in": int(phonepe_in),
-                        "cash_exp": int(cash_exp),
-                        "expected_cash": int(expected_cash),
-                        "handed": int(h_val),
-                        "pending": int(pending),
-                        "notes": ho_notes.strip(),
+                        "date": ho_dt_str, "staff": active_staff, "cash_in": int(cash_in), "phonepe_in": int(phonepe_in),
+                        "cash_exp": int(cash_exp), "expected_cash": int(expected_cash), "handed": int(h_val),
+                        "pending": int(pending), "notes": ho_notes.strip(),
                     }
                     st.success(f"Handover saved! Pending Cash: ₹{int(pending):,}")
                     st.rerun()
 
-    # WhatsApp Share Report (Pharmacy App Style)
     ho_info = st.session_state.get("last_ho_whatsapp") or {
-        "date": ho_dt_str,
-        "staff": active_staff,
-        "cash_in": int(cash_in),
-        "phonepe_in": int(phonepe_in),
-        "cash_exp": int(cash_exp),
-        "expected_cash": int(expected_cash),
-        "handed": int(expected_cash),
-        "pending": 0,
-        "notes": "",
+        "date": ho_dt_str, "staff": active_staff, "cash_in": int(cash_in), "phonepe_in": int(phonepe_in),
+        "cash_exp": int(cash_exp), "expected_cash": int(expected_cash), "handed": int(expected_cash),
+        "pending": 0, "notes": "",
     }
     wa_text = (
         f"*Lakshmi Gayatri Hospital — IP & OT Handover*\n"
@@ -950,16 +928,17 @@ elif cur_page == "📂 1-Month History & Edit/Delete":
         st.caption(f"Showing {len(p_1m)} patient records from the last 30 days")
         if p_1m:
             st.dataframe(pd.DataFrame(p_1m), use_container_width=True, hide_index=True)
-            st.markdown("#### ✏️ Edit / Save or 🗑️ Confirm Delete Patient")
+            st.markdown("#### ✏️ Edit IP Number / Patient / Summary or 🗑️ Confirm Delete")
             p_opts = [f"{p['ip_no']} — {p['patient_name']} (Room {p['unit_id']} | {p['status']})" for p in reversed(p_1m)]
             sel_p = st.selectbox("Select Patient", p_opts, key="hist_p_sel")
             hip = sel_p.split("—")[0].strip()
             hobj = next(p for p in p_1m if p["ip_no"] == hip)
 
-            c1, c2 = st.columns([2.2, 1])
+            c1, c2 = st.columns([2.3, 1])
             with c1:
                 with st.form("edit_patient_form"):
-                    ep1, ep2, ep3 = st.columns(3)
+                    ep0, ep1, ep2, ep3 = st.columns([1.2, 1.8, 1, 1.2])
+                    n_ip = ep0.text_input("IP Number", value=hobj.get("ip_no", ""))
                     n_name = ep1.text_input("Patient Name", value=hobj.get("patient_name", ""))
                     n_age = ep2.text_input("Age / Sex", value=hobj.get("age_sex", ""))
                     n_ph = ep3.text_input("Phone", value=hobj.get("phone", ""))
@@ -969,17 +948,14 @@ elif cur_page == "📂 1-Month History & Edit/Delete":
                     n_unit = ep4.selectbox("Room / Bed", all_u, index=u_i)
                     n_doc = ep5.text_input("Doctor", value=hobj.get("doctor_name", ""))
                     n_rt = ep6.number_input("Daily Rate (₹)", min_value=0, value=int(num(hobj.get("daily_rate_snapshot", 0))))
+                    n_diag = st.text_input("Diagnosis", value=hobj.get("diagnosis", ""))
+                    n_sum = st.text_area("Discharge Summary", value=hobj.get("discharge_summary", ""), height=75)
                     if st.form_submit_button("💾 Save Patient Changes", use_container_width=True):
                         res = api_call({
-                            "action": "update_patient",
-                            "ip_no": hip,
-                            "patient_name": n_name.strip(),
-                            "age_sex": n_age.strip(),
-                            "phone": n_ph.strip(),
-                            "unit_id": n_unit,
-                            "doctor_name": n_doc.strip(),
-                            "daily_rate_snapshot": n_rt,
-                            "staff_name": active_staff,
+                            "action": "update_patient", "ip_no": hip, "new_ip_no": n_ip.strip(),
+                            "patient_name": n_name.strip(), "age_sex": n_age.strip(), "phone": n_ph.strip(),
+                            "unit_id": n_unit, "doctor_name": n_doc.strip(), "daily_rate_snapshot": n_rt,
+                            "diagnosis": n_diag.strip(), "discharge_summary": n_sum.strip(), "staff_name": active_staff,
                         }, refresh_cache=True)
                         if res.get("ok"):
                             st.success("Patient details updated!")
@@ -1000,6 +976,36 @@ elif cur_page == "📂 1-Month History & Edit/Delete":
         st.caption(f"Showing {len(e_1m)} entries from the last 30 days")
         if e_1m:
             st.dataframe(pd.DataFrame(e_1m), use_container_width=True, hide_index=True)
+            st.markdown("#### ✏️ Edit / Save or 🗑️ Confirm Delete Entry")
+            e_opts = [f"{x['entry_id']} | {x['ip_no']} | {x['entry_type']} (₹{x['amount']})" for x in reversed(e_1m)]
+            sel_e = st.selectbox("Select Entry", e_opts, key="hist_e_sel")
+            heid = sel_e.split("|")[0].strip()
+            eobj = next(x for x in e_1m if x["entry_id"] == heid)
+            unit_choices = ["Hour", "Day", "Visit", "Test", "Fixed"]
+            with st.form("edit_hist_entry_form"):
+                u1, u2, u3, u4 = st.columns(4)
+                nb = u1.selectbox("Unit", unit_choices, index=unit_choices.index(eobj.get("unit_basis", "Day")) if eobj.get("unit_basis") in unit_choices else 1)
+                nq = u2.number_input("Qty", min_value=0.5, value=max(0.5, num(eobj.get("qty_val", 1))), step=0.5)
+                nr = u3.number_input("Rate (₹)", min_value=0, value=int(num(eobj.get("rate", 0))), step=50)
+                nd = u4.text_input("Description", value=eobj.get("description", ""))
+                u5, u6 = st.columns(2)
+                nc = u5.number_input("Cash (₹)", min_value=0, value=int(num(eobj.get("cash", 0))))
+                np = u6.number_input("PhonePe (₹)", min_value=0, value=int(num(eobj.get("phonepe", 0))))
+                if st.form_submit_button("💾 Save Entry Changes", use_container_width=True):
+                    res = api_call({
+                        "action": "update_entry", "entry_id": heid, "entry_type": eobj.get("entry_type"),
+                        "unit_basis": nb, "qty_val": nq, "rate": nr, "description": nd,
+                        "cash": nc, "phonepe": np, "staff_name": active_staff,
+                    }, refresh_cache=True)
+                    if res.get("ok"):
+                        st.success("Entry updated!")
+                        st.rerun()
+            chk_e = st.checkbox(f"Confirm Delete Entry {heid}", key="chk_del_hist_e")
+            if st.button("🗑️ Delete Entry", disabled=not chk_e):
+                res = api_call({"action": "delete_row", "sheet_name": "IP_Entries", "ref_id": heid}, refresh_cache=True)
+                if res.get("ok"):
+                    st.success("Entry deleted!")
+                    st.rerun()
 
     with h_tab3:
         ex_1m = [x for x in expenses if is_within_1_month(x.get("date", ""))]
