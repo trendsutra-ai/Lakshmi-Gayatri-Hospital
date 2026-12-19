@@ -12,7 +12,7 @@ HOSPITAL_NAME = "Lakshmi Gayatri Hospital"
 HOSPITAL_ADDRESS = "D. NO. 45-47-36/2/2, Madeti Gardens, Akkayyapalem, Visakhapatnam-530016, Andhrapradesh"
 HOSPITAL_CONTACT = "Contact : 9090324252"
 
-STAFF_LIST = ["Sharon", "Hemachandra", "Eswara Rao", "Dinesh", "Dr K.V.Ram Kumar"]
+STAFF_LIST = ["Sharon", "Venkatalakshmi", "Eswara Rao", "Dr K.V.Ram Kumar"]
 DOCTOR_LIST = ["Dr K.V.Ram Kumar", "Duty Doctor", "Referral Doctor"]
 
 
@@ -98,9 +98,9 @@ def calc_stay_days(admit_ddmmyyyy: str, dis_ddmmyyyy: str) -> int:
 
 def render_print_html(title: str, body_html: str, logo_b64: str):
     logo_tag = (
-        f'<img src="data:image/png;base64,{logo_b64}" style="width:68px;height:68px;object-fit:contain;" />'
+        f'<img src="data:image/png;base64,{logo_b64}" style="width:74px;height:74px;object-fit:contain;" />'
         if logo_b64
-        else '<div style="width:64px;height:64px;border:2px solid #0b3d91;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#d32f2f;font-size:22px;">LG</div>'
+        else '<div style="width:68px;height:68px;border:2px solid #0b3d91;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#d32f2f;font-size:22px;">LG</div>'
     )
     html = f"""
     <!DOCTYPE html>
@@ -112,9 +112,9 @@ def render_print_html(title: str, body_html: str, logo_b64: str):
       .no-print {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; background: #eff6ff; padding: 8px 12px; border-radius: 6px; border: 1px solid #bfdbfe; }}
       .print-btn {{ background: #1d4ed8; color: #fff; border: none; padding: 7px 14px; border-radius: 5px; font-weight: 700; cursor: pointer; }}
       .sheet {{ border: 1.5px solid #1e3a8a; border-radius: 8px; padding: 14px 18px; max-width: 800px; margin: auto; }}
-      .hdr {{ display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 12px; }}
-      .hdr-title {{ font-size: 22px; font-weight: 800; color: #0b3d91; letter-spacing: 0.3px; }}
-      .hdr-sub {{ font-size: 12px; color: #1f2937; margin-top: 3px; line-height: 1.4; }}
+      .hdr {{ display: flex; align-items: center; justify-content: center; text-align: center; gap: 16px; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 12px; }}
+      .hdr-title {{ font-size: 24px; font-weight: 800; color: #0b3d91; letter-spacing: 0.3px; }}
+      .hdr-sub {{ font-size: 12.5px; color: #1f2937; margin-top: 3px; line-height: 1.4; }}
       .doc-badge {{ text-align: center; font-weight: 800; font-size: 14px; background: #e0e7ff; color: #1e3a8a; padding: 5px; border-radius: 4px; margin-bottom: 10px; letter-spacing: 0.5px; }}
       table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }}
       th, td {{ border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }}
@@ -157,15 +157,51 @@ st.set_page_config(page_title="Lakshmi Gayatri Hospital — IP & OT", page_icon=
 st.markdown(
     """
     <style>
-      .block-container { padding-top: 0.8rem; padding-bottom: 1.5rem; max-width: 1280px; }
-      .hosp-banner {
-        display: flex; align-items: center; gap: 16px;
-        background: linear-gradient(90deg, #ffffff 0%, #eff6ff 100%);
-        border: 1.5px solid #1d4ed8; border-radius: 10px;
-        padding: 10px 16px; margin-bottom: 10px;
+      /* Hide Share, Star, Edit, GitHub icons in Streamlit top-right toolbar; keep only 3-dots menu */
+      header[data-testid="stHeader"] {
+        background: transparent !important;
       }
-      .hosp-name { font-size: 23px; font-weight: 800; color: #0b3d91; margin: 0; line-height: 1.15; }
-      .hosp-addr { font-size: 12.5px; color: #1f2937; margin: 3px 0 0 0; }
+      div[data-testid="stToolbarActions"],
+      button[data-testid="stHeaderActionButton"],
+      a[data-testid="stHeaderActionButton"],
+      .stAppDeployButton,
+      [data-testid="stDecoration"] {
+        display: none !important;
+      }
+
+      /* Prevent top clipping & center large banner */
+      .block-container {
+        padding-top: 2.2rem !important;
+        padding-bottom: 1.5rem !important;
+        max-width: 1280px;
+      }
+      .hosp-banner {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 20px;
+        background: linear-gradient(90deg, #ffffff 0%, #eff6ff 50%, #ffffff 100%);
+        border: 2px solid #1d4ed8;
+        border-radius: 12px;
+        padding: 18px 24px;
+        margin: 4px auto 14px auto;
+        box-shadow: 0 2px 8px rgba(11, 61, 145, 0.10);
+      }
+      .hosp-name {
+        font-size: 32px;
+        font-weight: 900;
+        color: #0b3d91;
+        margin: 0;
+        line-height: 1.2;
+        letter-spacing: 0.4px;
+      }
+      .hosp-addr {
+        font-size: 14.5px;
+        color: #1f2937;
+        margin: 6px 0 0 0;
+        line-height: 1.45;
+      }
       .bed-card {
         border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;
         border: 1.5px solid #cbd5e1; font-size: 12.5px; line-height: 1.35;
@@ -180,9 +216,9 @@ st.markdown(
 
 logo_b64 = get_logo_b64()
 logo_html = (
-    f'<img src="data:image/png;base64,{logo_b64}" style="width:62px;height:62px;object-fit:contain;" />'
+    f'<img src="data:image/png;base64,{logo_b64}" style="width:82px;height:82px;object-fit:contain;flex-shrink:0;" />'
     if logo_b64
-    else '<div style="width:58px;height:58px;border:2px solid #0b3d91;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;color:#dc2626;font-size:20px;">LG</div>'
+    else '<div style="width:76px;height:76px;border:2.5px solid #0b3d91;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;color:#dc2626;font-size:24px;flex-shrink:0;">LG</div>'
 )
 
 st.markdown(
@@ -191,7 +227,7 @@ st.markdown(
       {logo_html}
       <div>
         <div class="hosp-name">{HOSPITAL_NAME}</div>
-        <div class="hosp-addr">{HOSPITAL_ADDRESS} &nbsp;|&nbsp; <strong>{HOSPITAL_CONTACT}</strong></div>
+        <div class="hosp-addr">{HOSPITAL_ADDRESS}<br/><strong>{HOSPITAL_CONTACT}</strong></div>
       </div>
     </div>
     """,
