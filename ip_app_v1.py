@@ -981,27 +981,18 @@ elif cur_page == "💸 Expenditure & Handover":
         "cash_exp": int(cash_exp), "expected_cash": int(expected_cash), "handed": int(expected_cash),
         "pending": 0, "notes": "",
     }
-    wa_text = (
-        f"*Lakshmi Gayatri Hospital — IP & OT Handover*
-"
-        f"Date: {ho_info['date']} | Staff: {ho_info['staff']}
-"
-        f"-----------------------------
-"
-        f"Cash Collected: ₹{ho_info['cash_in']:,}
-"
-        f"PhonePe Collected: ₹{ho_info['phonepe_in']:,}
-"
-        f"Cash Expenditure: ₹{ho_info['cash_exp']:,}
-"
-        f"Net Cash Expected: ₹{ho_info['expected_cash']:,}
-"
-        f"Handed Over to Owner: ₹{ho_info['handed']:,}
-"
-        f"Pending Cash: ₹{ho_info['pending']:,}
-"
-        f"Notes: {ho_info['notes'] or '-'}"
-    )
+    wa_text = "\n".join([
+        "*Lakshmi Gayatri Hospital — IP & OT Handover*",
+        f"Date: {ho_info['date']} | Staff: {ho_info['staff']}",
+        "-----------------------------",
+        f"Cash Collected: ₹{ho_info['cash_in']:,}",
+        f"PhonePe Collected: ₹{ho_info['phonepe_in']:,}",
+        f"Cash Expenditure: ₹{ho_info['cash_exp']:,}",
+        f"Net Cash Expected: ₹{ho_info['expected_cash']:,}",
+        f"Handed Over to Owner: ₹{ho_info['handed']:,}",
+        f"Pending Cash: ₹{ho_info['pending']:,}",
+        f"Notes: {ho_info['notes'] or '-'}",
+    ])
     wa_url = f"https://wa.me/{OWNER_WHATSAPP}?text={quote(wa_text)}"
     st.markdown(f'<a class="wa-btn" href="{wa_url}" target="_blank">📲 Send Handover Report on WhatsApp</a>', unsafe_allow_html=True)
 
