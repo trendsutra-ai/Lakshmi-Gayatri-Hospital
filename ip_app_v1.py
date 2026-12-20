@@ -164,21 +164,30 @@ def clean_category(cat: str) -> str:
     return s
 
 
-def format_room_display(pt_obj: dict, base_room_rate: float = 0.0) -> str:
-    unit_id = str(pt_obj.get("unit_id", "")).strip()
-    raw_cat = str(pt_obj.get("room_category", "")).lower()
-    snap_rt = num(pt_obj.get("daily_rate_snapshot", 0))
-    is_ac = ("a/c" in raw_cat or "ac" in raw_cat or "deluxe" in raw_cat) and "non" not in raw_cat
-    if base_room_rate > 0 and snap_rt > base_room_rate:
-        is_ac = True
-    return f"{unit_id} (AC)" if is_ac else unit_id
-
-
 def num(v) -> float:
     try:
         return float(str(v).replace(",", "").strip() or 0)
     except Exception:
         return 0.0
+
+
+def is_patient_ac(pt_obj: dict, base_room_rate: float = 0.0) -> bool:
+    if isinstance(pt_obj.get("is_ac"), bool):
+        return pt_obj["is_ac"]
+    raw_cat = str(pt_obj.get("room_category", "")).strip().lower()
+    if "non-ac" in raw_cat or "non ac" in raw_cat or "nonac" in raw_cat:
+        return False
+    if "(ac)" in raw_cat or "a/c" in raw_cat or "deluxe" in raw_cat:
+        return True
+    snap_rt = num(pt_obj.get("daily_rate_snapshot", 0))
+    if base_room_rate > 0 and snap_rt > base_room_rate:
+        return True
+    return False
+
+
+def format_room_display(pt_obj: dict, base_room_rate: float = 0.0) -> str:
+    unit_id = str(pt_obj.get("unit_id", "")).strip()
+    return f"{unit_id} (AC)" if is_patient_ac(pt_obj, base_room_rate) else unit_id
 
 
 def zint(val) -> int:
@@ -270,11 +279,12 @@ def build_bill_html(
         lbl = f"{x.get('entry_type', '')}"
         if desc_v and desc_v.lower() != lbl.lower():
             lbl += f" — {desc_v}"
+        unit_cell = f"{q_str} {ub}".strip() if ub and ub.lower() != "fixed" else "Fixed"
         extra_rows += (
             f"<tr>"
             f"<td>{x.get('date', '')}</td>"
             f"<td>{lbl}</td>"
-            f"<td class='r'>{q_str} {ub}</td>"
+            f"<td class='r'>{unit_cell}</td>"
             f"<td class='r'>₹{rt_v:,}</td>"
             f"<td class='r'>₹{amt_v:,}</td>"
             f"</tr>"
@@ -304,6 +314,7 @@ def build_bill_html(
 
     b_due = n_pay - p_tot
     room_disp = format_room_display(pt_obj, base_room_rate)
+    adjusted_payments = adv_paid + subsequent_paid + extra_paid_now
 
     if is_provisional:
         badge_txt = "ESTIMATE BILL"
@@ -332,8 +343,8 @@ def build_bill_html(
         """
 
     advance_row = ""
-    if adv_paid > 0:
-        advance_row = f"<tr><td colspan='4' class='r'>Less: Advance / Payments Adjusted</td><td class='r'>- ₹{int(round(adv_paid + subsequent_paid + extra_paid_now)):,}</td></tr>"
+    if adjusted_payments > 0:
+        advance_row = f"<tr><td colspan='4' class='r'>Less: Advance / Payments Adjusted</td><td class='r'>- ₹{int(round(adjusted_payments)):,}</td></tr>"
 
     return f"""
     <div class="doc-badge" style="background:{badge_bg};color:{badge_col};">{badge_txt}</div>
@@ -604,8 +615,7 @@ if cur_page == "🏠 Home":
             cip = str(rm.get("current_ip_no", "")).strip()
             pt_match = next((p for p in admitted_pts if str(p.get("ip_no", "")).strip() == cip), None)
             if pt_match:
-                pt_rt = int(num(pt_match.get("daily_rate_snapshot", rt)))
-                ac_tag = " | AC" if ("single" in str(raw_cat).lower() and pt_rt > rt) else ""
+                ac_tag = " | AC" if is_patient_ac(pt_match, float(rt)) else ""
                 pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}<br/><span style='font-size:11.5px;opacity:0.9;'>Admit: {pt_match.get('admit_date', '')}{ac_tag}</span>"
             else:
                 pt_label = ""
@@ -728,12 +738,14 @@ if cur_page == "🏠 Home":
                 base_rt = int(num(rm_obj.get("daily_rate", 0)))
                 is_single = "single" in str(rm_obj.get("category", "")).lower()
                 c_rt = zint(override_rate)
+                ac_selected = bool(single_ac_req and is_single)
                 if c_rt == 0 and base_rt > 0:
-                    c_rt = base_rt + (500 if (single_ac_req and is_single) else 0)
+                    c_rt = base_rt + (500 if ac_selected else 0)
                 r_fee = zint(reg_amt) if str(reg_amt).strip() else int(rate_map.get("REG_FEE", 200))
                 a_cash = zint(adv_cash)
                 a_pp = zint(adv_phonepe)
                 chosen_reg_mode = "PhonePe" if reg_mode == "PhonePe" else "Cash"
+                room_cat_tag = "Single (AC)" if ac_selected else clean_category(rm_obj.get("category", ""))
                 res = api_call({
                     "action": "admit_patient",
                     "ip_no": clean_ip,
@@ -747,6 +759,8 @@ if cur_page == "🏠 Home":
                     "aadhar_no": clean_aa,
                     "doctor_name": doc_name,
                     "unit_id": unit_id,
+                    "room_category": room_cat_tag,
+                    "is_ac": ac_selected,
                     "daily_rate": c_rt,
                     "reg_cash": r_fee if chosen_reg_mode == "Cash" else 0,
                     "reg_phonepe": r_fee if chosen_reg_mode == "PhonePe" else 0,
@@ -766,6 +780,8 @@ if cur_page == "🏠 Home":
                         "aadhar_no": clean_aa,
                         "doctor_name": doc_name,
                         "unit_id": unit_id,
+                        "room_category": room_cat_tag,
+                        "is_ac": ac_selected,
                         "reg_fee": r_fee,
                         "advance": a_cash + a_pp,
                     }
@@ -776,12 +792,13 @@ if cur_page == "🏠 Home":
 
     if "print_slip_data" in st.session_state:
         s = st.session_state["print_slip_data"]
+        room_lbl = format_room_display(s, room_rate_map.get(str(s.get("unit_id", "")).strip(), 0.0))
         body = f"""
         <div class="doc-badge">IN-PATIENT ADMISSION SLIP</div>
         <table>
           <tr><th>IP Number</th><td><strong>{s['ip_no']}</strong></td><th>Admit Date</th><td><strong>{s['admit_date']}</strong></td></tr>
           <tr><th>Patient Name</th><td>{s['patient_name']}</td><th>Age / Sex</th><td>{s['age_sex']}</td></tr>
-          <tr><th>Room / Bed</th><td><strong>{s['unit_id']}</strong></td><th>Phone</th><td>{s['phone']}</td></tr>
+          <tr><th>Room / Bed</th><td><strong>{room_lbl}</strong></td><th>Phone</th><td>{s['phone']}</td></tr>
           <tr><th>Aadhar Number</th><td>{s.get('aadhar_no') or '-'}</td><th>Doctor</th><td>{s['doctor_name']}</td></tr>
           <tr><th>Address</th><td colspan="3">{s.get('address') or '-'}</td></tr>
           <tr><th>Reg Fee Paid</th><td>₹{int(s['reg_fee']):,}</td><th>Advance Paid</th><td><strong>₹{int(s['advance']):,}</strong></td></tr>
@@ -790,7 +807,7 @@ if cur_page == "🏠 Home":
         render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64, show_signatures=True)
 
 # ==============================================================================
-# PAGE 2: DAILY CHARGES & ADVANCE (CHECKBOXES + SEARCH + MEDICINE + HALF DAY)
+# PAGE 2: DAILY CHARGES & ADVANCE (TOTAL AMOUNT, ADVANCE, BALANCE + NOTES)
 # ==============================================================================
 elif cur_page == "💉 Daily Charges":
     render_back_bar("💉 Daily Charges & Advance")
@@ -805,21 +822,26 @@ elif cur_page == "💉 Daily Charges":
             sel_ip = sel_pt_lbl.split("—")[0].strip()
             cur_pt = next(p for p in admitted_pts if p["ip_no"] == sel_ip)
 
-            charge_defaults = {
-                "Medicine": (0, "Fixed"),
-                "Oxygen": (int(rate_map.get("OXYGEN", 150)), "Hour"),
-                "OT Charge": (int(rate_map.get("OT_CHARGE", 5000)), "Hour"),
-                "RBS": (int(rate_map.get("RBS", 100)), "Test"),
-                "Lab / Scan": (0, "Test"),
-                "Referral Dr": (int(rate_map.get("REFERRAL_DR", 1000)), "Visit"),
-                "Half Day Room": (int(round(num(cur_pt.get("daily_rate_snapshot", 0)) * 0.5)), "Half Day"),
-                "Nursing / Extra": (0, "Day"),
-                "Advance": (0, "Fixed"),
-            }
+            charge_options = [
+                "Medicine",
+                "Oxygen",
+                "OT Charge",
+                "RBS",
+                "Lab / Scan",
+                "Referral Dr",
+                "Half Day Room",
+                "Nursing / Extra",
+                "Advance",
+            ]
 
             st.markdown("#### Select Charges / Tests")
-            search_q = st.text_input("Search charge / test", value="", placeholder="Type to filter (e.g., Medicine, Oxygen, RBS, Half Day)", key="chg_search")
-            filtered_charges = [k for k in charge_defaults.keys() if search_q.strip().lower() in k.lower()] or list(charge_defaults.keys())
+            search_q = st.text_input(
+                "Search charge / test",
+                value="",
+                placeholder="Type to filter (e.g., Medicine, Oxygen, RBS, Half Day)",
+                key="chg_search",
+            )
+            filtered_charges = [k for k in charge_options if search_q.strip().lower() in k.lower()] or charge_options
 
             selected_types = []
             chk_cols = st.columns(3)
@@ -828,7 +850,6 @@ elif cur_page == "💉 Daily Charges":
                 if checked:
                     selected_types.append(chg)
 
-            unit_choices = ["Select", "Half Day", "Hour", "Day", "Visit", "Test", "Fixed"]
             entry_fk = st.session_state.get("entry_form_seq", 0)
 
             with st.form(f"entry_form_{entry_fk}"):
@@ -839,26 +860,18 @@ elif cur_page == "💉 Daily Charges":
                     st.caption("Tick one or more charges/tests above to enter details.")
                 else:
                     for chg in selected_types:
-                        c_def_rt, c_def_unit = charge_defaults[chg]
-                        c_u_idx = unit_choices.index(c_def_unit) if c_def_unit in unit_choices else 0
-                        default_qty = "0.5" if chg == "Half Day Room" else "1"
                         st.markdown(f"**{chg}**")
-                        r1, r2, r3, r4 = st.columns([1.15, 0.95, 1.15, 2.25])
-                        c_unit = r1.selectbox("Unit", unit_choices, index=c_u_idx, key=f"u_{entry_fk}_{chg}")
-                        c_qty = r2.text_input("Qty", value=default_qty, placeholder="1", key=f"q_{entry_fk}_{chg}")
-                        c_rate = r3.text_input(
-                            "Rate (₹)",
-                            value=str(c_def_rt) if c_def_rt > 0 else "",
-                            placeholder="0",
-                            key=f"rt_{entry_fk}_{chg}",
-                        )
+                        r1, r2, r3, r4 = st.columns([1.05, 1.05, 1.05, 2.35])
+                        c_tot = r1.text_input("Total Amount", value="", placeholder="0", key=f"tot_{entry_fk}_{chg}")
+                        c_adv = r2.text_input("Advance", value="", placeholder="0", key=f"adv_{entry_fk}_{chg}")
+                        c_bal = r3.text_input("Balance", value="", placeholder="0", key=f"bal_{entry_fk}_{chg}")
                         c_note = r4.text_input(
                             "Details / Notes",
                             value="",
                             placeholder=f"Enter {chg} details",
                             key=f"n_{entry_fk}_{chg}",
                         )
-                        per_charge_rows.append((chg, c_unit, c_qty, c_rate, c_note.strip()))
+                        per_charge_rows.append((chg, c_tot, c_adv, c_bal, c_note.strip()))
 
                 f2, f3 = st.columns(2)
                 e_cash = f2.text_input("Total Cash Paid (₹)", value="", placeholder="0")
@@ -867,8 +880,6 @@ elif cur_page == "💉 Daily Charges":
                 if st.form_submit_button("💾 Save Charges", use_container_width=True):
                     if not per_charge_rows:
                         st.warning("Please tick at least one charge or test.")
-                    elif any(r[1] == "Select" for r in per_charge_rows):
-                        st.warning("Please select a Unit for all checked items.")
                     else:
                         total_cash_v = zint(e_cash)
                         total_pp_v = zint(e_phonepe)
@@ -876,14 +887,18 @@ elif cur_page == "💉 Daily Charges":
                         total_bill_saved = 0.0
                         last_err = ""
 
-                        for idx, (chg, c_unit, c_qty_str, c_rate_str, c_note) in enumerate(per_charge_rows):
-                            qty_v = max(0.5, zfloat(c_qty_str, 1.0))
-                            rt_val = zint(c_rate_str)
+                        for idx, (chg, c_tot_s, c_adv_s, c_bal_s, c_note) in enumerate(per_charge_rows):
+                            tot_v = zint(c_tot_s)
+                            adv_v = zint(c_adv_s)
+                            bal_v = zint(c_bal_s) if str(c_bal_s).strip() else max(0, tot_v - adv_v)
                             is_adv = chg == "Advance"
-                            bill_amt = 0 if is_adv else round(qty_v * rt_val, 2)
+                            bill_amt = 0 if is_adv else tot_v
                             cash_share = total_cash_v if idx == 0 else 0
                             pp_share = total_pp_v if idx == 0 else 0
                             custom_eid = make_ip_entry_id(cur_pt["ip_no"], entries, idx)
+                            note_full = c_note or chg
+                            if adv_v > 0 or bal_v > 0:
+                                note_full = f"{note_full} [Adv: ₹{adv_v:,}, Bal: ₹{bal_v:,}]"
 
                             res = api_call(
                                 {
@@ -895,10 +910,10 @@ elif cur_page == "💉 Daily Charges":
                                     "patient_name": cur_pt["patient_name"],
                                     "unit_id": cur_pt["unit_id"],
                                     "entry_type": chg,
-                                    "description": c_note or chg,
-                                    "unit_basis": c_unit,
-                                    "qty_val": qty_v,
-                                    "rate": rt_val,
+                                    "description": note_full,
+                                    "unit_basis": "Fixed",
+                                    "qty_val": 1,
+                                    "rate": bill_amt,
                                     "amount": bill_amt,
                                     "cash": cash_share,
                                     "phonepe": pp_share,
@@ -924,43 +939,39 @@ elif cur_page == "💉 Daily Charges":
                 if pt_entries:
                     df_led = pd.DataFrame(pt_entries)
                     keep_cols = [
-                        c for c in ["entry_id", "date", "entry_type", "description", "unit_basis", "qty_val", "rate", "amount", "cash", "phonepe", "staff_name"]
+                        c for c in ["entry_id", "date", "entry_type", "description", "amount", "cash", "phonepe", "staff_name"]
                         if c in df_led.columns
                     ]
                     st.dataframe(df_led[keep_cols], use_container_width=True, hide_index=True)
 
-                    st.markdown("##### ✏️ Quick Edit Ledger Entry")
-                    led_opts = ["Select"] + [f"{x['entry_id']} | {x['date']} | {x['entry_type']} (₹{x['amount']})" for x in reversed(pt_entries)]
+                    st.markdown("##### ✏️ Edit / Update Ledger Entry")
+                    led_opts = ["Select"] + [
+                        f"{x['entry_id']} | {x['date']} | {x['entry_type']} (₹{int(num(x.get('amount', 0))):,})"
+                        for x in reversed(pt_entries)
+                    ]
                     sel_led_e = st.selectbox("Select Entry to Edit", led_opts, index=0, key="p2_edit_sel")
                     if sel_led_e != "Select":
                         p2_eid = sel_led_e.split("|")[0].strip()
                         p2_eobj = next(x for x in pt_entries if x["entry_id"] == p2_eid)
                         with st.form(f"p2_inline_edit_{p2_eid}"):
-                            pe1, pe2, pe3, pe4 = st.columns(4)
-                            p2_nb = pe1.selectbox(
-                                "Unit",
-                                unit_choices,
-                                index=unit_choices.index(p2_eobj.get("unit_basis")) if p2_eobj.get("unit_basis") in unit_choices else 0,
-                            )
-                            p2_nq = pe2.text_input("Qty", value=str(p2_eobj.get("qty_val", 1)))
-                            p2_nr = pe3.text_input("Rate (₹)", value=str(int(num(p2_eobj.get("rate", 0)))))
-                            p2_nd = pe4.text_input("Notes", value=p2_eobj.get("description", ""))
-                            pe5, pe6 = st.columns(2)
-                            p2_nc = pe5.text_input("Cash Paid (₹)", value=str(int(num(p2_eobj.get("cash", 0)))))
-                            p2_np = pe6.text_input("PhonePe Paid (₹)", value=str(int(num(p2_eobj.get("phonepe", 0)))))
+                            pe1, pe2, pe3, pe4 = st.columns([1.05, 1.05, 1.05, 2.35])
+                            p2_amt = pe1.text_input("Total Amount", value=str(int(num(p2_eobj.get("amount", 0)))))
+                            p2_nc = pe2.text_input("Cash Paid (₹)", value=str(int(num(p2_eobj.get("cash", 0)))))
+                            p2_np = pe3.text_input("PhonePe Paid (₹)", value=str(int(num(p2_eobj.get("phonepe", 0)))))
+                            p2_nd = pe4.text_input("Details / Notes", value=p2_eobj.get("description", ""))
                             if st.form_submit_button("💾 Update Entry", use_container_width=True):
-                                if p2_nb == "Select":
-                                    st.warning("Please select a Unit.")
-                                elif is_date_locked(p2_eobj.get("date", ""), active_staff):
+                                if is_date_locked(p2_eobj.get("date", ""), active_staff):
                                     st.error("🔒 Handover completed for this date. Only Dr K.V.Ram Kumar can edit.")
                                 else:
+                                    upd_amt = zint(p2_amt)
                                     res = api_call({
                                         "action": "update_entry",
                                         "entry_id": p2_eid,
                                         "entry_type": p2_eobj.get("entry_type"),
-                                        "unit_basis": p2_nb,
-                                        "qty_val": max(0.5, zfloat(p2_nq, 1.0)),
-                                        "rate": zint(p2_nr),
+                                        "unit_basis": p2_eobj.get("unit_basis") or "Fixed",
+                                        "qty_val": 1,
+                                        "rate": upd_amt,
+                                        "amount": upd_amt,
                                         "description": p2_nd.strip(),
                                         "cash": zint(p2_nc),
                                         "phonepe": zint(p2_np),
@@ -969,6 +980,8 @@ elif cur_page == "💉 Daily Charges":
                                     if res.get("ok"):
                                         st.success("Entry updated!")
                                         st.rerun()
+                                    else:
+                                        st.error(res.get("error"))
                 else:
                     st.caption("No entries yet for this patient.")
 
@@ -1371,23 +1384,21 @@ elif cur_page == "📂 1-Month History & Edit":
             if sel_e != "Select":
                 heid = sel_e.split("|")[0].strip()
                 eobj = next(x for x in e_1m if x["entry_id"] == heid)
-                unit_choices = ["Half Day", "Hour", "Day", "Visit", "Test", "Fixed"]
                 with st.form(f"edit_hist_entry_form_{heid}"):
-                    u1, u2, u3, u4 = st.columns(4)
-                    nb = u1.selectbox("Unit", unit_choices, index=unit_choices.index(eobj.get("unit_basis", "Day")) if eobj.get("unit_basis") in unit_choices else 2)
-                    nq = u2.text_input("Qty", value=str(eobj.get("qty_val", 1)))
-                    nr = u3.text_input("Rate (₹)", value=str(int(num(eobj.get("rate", 0)))))
-                    nd = u4.text_input("Description", value=eobj.get("description", ""))
-                    u5, u6 = st.columns(2)
-                    nc = u5.text_input("Cash (₹)", value=str(int(num(eobj.get("cash", 0)))))
-                    np = u6.text_input("PhonePe (₹)", value=str(int(num(eobj.get("phonepe", 0)))))
+                    u1, u2, u3, u4 = st.columns([1.05, 1.05, 1.05, 2.35])
+                    namt = u1.text_input("Total Amount", value=str(int(num(eobj.get("amount", 0)))))
+                    nc = u2.text_input("Cash (₹)", value=str(int(num(eobj.get("cash", 0)))))
+                    np = u3.text_input("PhonePe (₹)", value=str(int(num(eobj.get("phonepe", 0)))))
+                    nd = u4.text_input("Details / Notes", value=eobj.get("description", ""))
                     if st.form_submit_button("💾 Save Entry Changes", use_container_width=True):
                         if is_date_locked(eobj.get("date", ""), active_staff):
                             st.error("🔒 Handover completed for this date. Only Dr K.V.Ram Kumar can edit.")
                         else:
+                            upd_amt = zint(namt)
                             res = api_call({
                                 "action": "update_entry", "entry_id": heid, "entry_type": eobj.get("entry_type"),
-                                "unit_basis": nb, "qty_val": max(0.5, zfloat(nq, 1.0)), "rate": zint(nr), "description": nd.strip(),
+                                "unit_basis": eobj.get("unit_basis") or "Fixed", "qty_val": 1, "rate": upd_amt,
+                                "amount": upd_amt, "description": nd.strip(),
                                 "cash": zint(nc), "phonepe": zint(np), "staff_name": active_staff,
                             }, refresh_cache=True)
                             if res.get("ok"):
