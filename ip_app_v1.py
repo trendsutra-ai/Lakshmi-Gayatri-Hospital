@@ -1,5 +1,6 @@
 import base64
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 import pandas as pd
@@ -172,8 +173,13 @@ def num(v) -> float:
 
 
 def is_patient_ac(pt_obj: dict, base_room_rate: float = 0.0) -> bool:
-    if isinstance(pt_obj.get("is_ac"), bool):
-        return pt_obj["is_ac"]
+    val_ac = pt_obj.get("is_ac")
+    if isinstance(val_ac, bool):
+        return val_ac
+    if str(val_ac or "").strip().lower() in ("true", "1", "yes"):
+        return True
+    if str(val_ac or "").strip().lower() in ("false", "0", "no"):
+        return False
     raw_cat = str(pt_obj.get("room_category", "")).strip().lower()
     if "non-ac" in raw_cat or "non ac" in raw_cat or "nonac" in raw_cat:
         return False
@@ -253,6 +259,127 @@ def render_back_bar(current_title: str):
         st.markdown(f"### {current_title}")
 
 
+
+def parse_adv_bal(desc: str, total_amt: float) -> tuple[float, float]:
+    s = str(desc or "")
+    m_adv = re.search(r"Adv:\s*₹?([\d,]+(?:\.\d+)?)", s, re.IGNORECASE)
+    m_bal = re.search(r"Bal:\s*₹?([\d,]+(?:\.\d+)?)", s, re.IGNORECASE)
+    adv = num(m_adv.group(1)) if m_adv else 0.0
+    if m_bal:
+        bal = num(m_bal.group(1))
+    else:
+        bal = max(0.0, total_amt - adv)
+    return adv, bal
+
+
+def compute_patient_financials(
+    pt_obj: dict,
+    tx_list: list,
+    s_days: float,
+    d_rate: float,
+    disc_a: float = 0.0,
+    extra_paid_now: float = 0.0,
+    is_provisional: bool = False,
+) -> dict:
+    r_tot = round(s_days * d_rate)
+    reg_v = num(pt_obj.get("reg_fee", 0))
+    non_charge_types = ("Reg Fee", "Advance", "Part Payment", "Final Settlement")
+    charge_tx = [x for x in tx_list if x.get("entry_type") not in non_charge_types]
+
+    # Separate hospital advances vs item-wise advances (Medicine, Lab / Scan, etc.)
+    general_advances = []
+    # Check if IP_Patients advance_paid is already represented in tx_list
+    adv_entries = [x for x in tx_list if x.get("entry_type") == "Advance"]
+    if adv_entries:
+        for x in adv_entries:
+            amt_paid = num(x.get("cash")) + num(x.get("phonepe"))
+            if amt_paid <= 0:
+                amt_paid = num(x.get("amount"))
+            if amt_paid > 0:
+                lbl = str(x.get("description", "")).strip() or "Advance"
+                general_advances.append((x.get("date", ""), lbl, amt_paid))
+    else:
+        pt_adv = num(pt_obj.get("advance_paid", 0))
+        if pt_adv > 0:
+            general_advances.append((pt_obj.get("admit_date", ""), "Admission Advance", pt_adv))
+
+    # Part payments / direct cash+phonepe paid on charges
+    part_payments = []
+    for x in tx_list:
+        et = str(x.get("entry_type", "")).strip()
+        if et in ("Reg Fee", "Advance"):
+            continue
+        cp = num(x.get("cash")) + num(x.get("phonepe"))
+        if cp > 0:
+            lbl = str(x.get("description", "")).strip() or et
+            part_payments.append((x.get("date", ""), f"{et} ({lbl})" if et != lbl else et, cp))
+
+    # Charge rows with Total, Advance, Balance breakdown
+    charge_rows = []
+    item_adv_total = 0.0
+    charges_gross = 0.0
+    for x in charge_tx:
+        tot_v = num(x.get("amount", 0))
+        adv_v, bal_v = parse_adv_bal(x.get("description", ""), tot_v)
+        # Clean description by removing [Adv: ..., Bal: ...] tag for neat display
+        raw_desc = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(x.get("description", "")).strip()).strip()
+        et = str(x.get("entry_type", "")).strip()
+        lbl = et if (not raw_desc or raw_desc.lower() == et.lower()) else f"{et} — {raw_desc}"
+        charges_gross += tot_v
+        item_adv_total += adv_v
+        charge_rows.append({
+            "date": x.get("date", ""),
+            "label": lbl,
+            "total": tot_v,
+            "advance": adv_v,
+            "balance": bal_v,
+        })
+
+    hosp_gross = reg_v + r_tot
+    gross_bill = hosp_gross + charges_gross
+    if not is_provisional and num(pt_obj.get("total_bill")) > 0:
+        gross_bill = num(pt_obj.get("total_bill"))
+
+    # Reg fee paid
+    reg_entries = [x for x in tx_list if x.get("entry_type") == "Reg Fee"]
+    if reg_entries:
+        reg_paid = sum(num(x.get("cash")) + num(x.get("phonepe")) for x in reg_entries) or reg_v
+    else:
+        reg_paid = reg_v
+
+    gen_adv_total = sum(a[2] for a in general_advances)
+    part_pay_total = sum(p[2] for p in part_payments)
+
+    # Total already paid/adjusted across Reg + General Advances + Item-level Advances + Part Payments + Final Settlement
+    total_advances_and_paid = reg_paid + gen_adv_total + item_adv_total + part_pay_total + extra_paid_now
+    if not is_provisional and num(pt_obj.get("paid_total")) > 0:
+        total_advances_and_paid = num(pt_obj.get("paid_total"))
+
+    # Discount applies on Hospital / Room bill
+    effective_disc = max(0.0, disc_a)
+    net_payable = max(0.0, gross_bill - effective_disc)
+    balance_due = net_payable - total_advances_and_paid
+
+    return {
+        "reg_v": reg_v,
+        "reg_paid": reg_paid,
+        "r_tot": r_tot,
+        "hosp_gross": hosp_gross,
+        "charge_rows": charge_rows,
+        "charges_gross": charges_gross,
+        "item_adv_total": item_adv_total,
+        "general_advances": general_advances,
+        "gen_adv_total": gen_adv_total,
+        "part_payments": part_payments,
+        "part_pay_total": part_pay_total,
+        "gross_bill": gross_bill,
+        "discount": effective_disc,
+        "net_payable": net_payable,
+        "total_paid": total_advances_and_paid,
+        "balance_due": balance_due,
+    }
+
+
 def build_bill_html(
     pt_obj: dict,
     tx_list: list,
@@ -264,57 +391,78 @@ def build_bill_html(
     is_provisional: bool = False,
     base_room_rate: float = 0.0,
 ) -> str:
-    r_tot = round(s_days * d_rate)
-    non_charge_types = ("Reg Fee", "Advance", "Part Payment", "Final Settlement")
-    charge_tx = [x for x in tx_list if x.get("entry_type") not in non_charge_types]
+    fin = compute_patient_financials(
+        pt_obj=pt_obj,
+        tx_list=tx_list,
+        s_days=s_days,
+        d_rate=d_rate,
+        disc_a=0.0 if is_provisional else disc_a,
+        extra_paid_now=extra_paid_now,
+        is_provisional=is_provisional,
+    )
+    room_disp = format_room_display(pt_obj, base_room_rate)
 
-    extra_rows = ""
-    for x in charge_tx:
-        qv = num(x.get("qty_val", 1))
-        q_str = str(int(qv)) if qv == int(qv) else f"{qv:g}"
-        ub = str(x.get("unit_basis", "")).strip()
-        rt_v = int(round(num(x.get("rate", 0))))
-        amt_v = int(round(num(x.get("amount", 0))))
-        desc_v = str(x.get("description", "")).strip()
-        lbl = f"{x.get('entry_type', '')}"
-        if desc_v and desc_v.lower() != lbl.lower():
-            lbl += f" — {desc_v}"
-        unit_cell = f"{q_str} {ub}".strip() if ub and ub.lower() != "fixed" else "Fixed"
-        extra_rows += (
+    # Itemized rows with Total (₹), Advance (₹), Balance (₹)
+    rows_html = f"""
+      <tr>
+        <td>{pt_obj['admit_date']}</td>
+        <td>IP Registration Fee</td>
+        <td class='r'>₹{int(round(fin['reg_v'])):,}</td>
+        <td class='r'>₹{int(round(fin['reg_paid'])):,}</td>
+        <td class='r'>₹{int(round(max(0.0, fin['reg_v'] - fin['reg_paid']))):,}</td>
+      </tr>
+      <tr>
+        <td>{dis_d}</td>
+        <td>Room & Nursing Package ({fmt_days(s_days)} × ₹{int(round(d_rate)):,})</td>
+        <td class='r'>₹{int(round(fin['r_tot'])):,}</td>
+        <td class='r'>₹0</td>
+        <td class='r'>₹{int(round(fin['r_tot'])):,}</td>
+      </tr>
+    """
+
+    for cr in fin["charge_rows"]:
+        rows_html += (
             f"<tr>"
-            f"<td>{x.get('date', '')}</td>"
-            f"<td>{lbl}</td>"
-            f"<td class='r'>{unit_cell}</td>"
-            f"<td class='r'>₹{rt_v:,}</td>"
-            f"<td class='r'>₹{amt_v:,}</td>"
+            f"<td>{cr['date']}</td>"
+            f"<td>{cr['label']}</td>"
+            f"<td class='r'>₹{int(round(cr['total'])):,}</td>"
+            f"<td class='r'>₹{int(round(cr['advance'])):,}</td>"
+            f"<td class='r'>₹{int(round(cr['balance'])):,}</td>"
             f"</tr>"
         )
 
-    reg_v = num(pt_obj.get("reg_fee", 0))
-    calc_g_bill = reg_v + r_tot + sum(num(x.get("amount")) for x in charge_tx)
-    if not is_provisional and num(pt_obj.get("total_bill")) > 0:
-        g_bill = num(pt_obj.get("total_bill"))
-    else:
-        g_bill = calc_g_bill
-
-    n_pay = max(0.0, g_bill - disc_a)
-
-    adv_paid = num(pt_obj.get("advance_paid", 0))
-    subsequent_paid = sum(
-        num(x.get("cash")) + num(x.get("phonepe"))
-        for x in tx_list
-        if x.get("description") not in ("IP Registration Fee", "Admission Advance")
-    )
-    calc_paid = reg_v + adv_paid + subsequent_paid + extra_paid_now
-
-    if not is_provisional and num(pt_obj.get("paid_total")) > 0:
-        p_tot = num(pt_obj.get("paid_total"))
-    else:
-        p_tot = calc_paid
-
-    b_due = n_pay - p_tot
-    room_disp = format_room_display(pt_obj, base_room_rate)
-    adjusted_payments = adv_paid + subsequent_paid + extra_paid_now
+    # Separate Hospital Advances & Part Payments rows
+    adv_rows_html = ""
+    for ad_dt, ad_lbl, ad_amt in fin["general_advances"]:
+        adv_rows_html += (
+            f"<tr style='background:#f8fafc;'>"
+            f"<td>{ad_dt}</td>"
+            f"<td>Less: {ad_lbl}</td>"
+            f"<td class='r'>-</td>"
+            f"<td class='r'>₹{int(round(ad_amt)):,}</td>"
+            f"<td class='r'>- ₹{int(round(ad_amt)):,}</td>"
+            f"</tr>"
+        )
+    for pp_dt, pp_lbl, pp_amt in fin["part_payments"]:
+        adv_rows_html += (
+            f"<tr style='background:#f8fafc;'>"
+            f"<td>{pp_dt}</td>"
+            f"<td>Less: {pp_lbl}</td>"
+            f"<td class='r'>-</td>"
+            f"<td class='r'>₹{int(round(pp_amt)):,}</td>"
+            f"<td class='r'>- ₹{int(round(pp_amt)):,}</td>"
+            f"</tr>"
+        )
+    if extra_paid_now > 0:
+        adv_rows_html += (
+            f"<tr style='background:#f8fafc;'>"
+            f"<td>{dis_d}</td>"
+            f"<td>Less: Final Settlement Paid</td>"
+            f"<td class='r'>-</td>"
+            f"<td class='r'>₹{int(round(extra_paid_now)):,}</td>"
+            f"<td class='r'>- ₹{int(round(extra_paid_now)):,}</td>"
+            f"</tr>"
+        )
 
     if is_provisional:
         badge_txt = "ESTIMATE BILL"
@@ -325,6 +473,14 @@ def build_bill_html(
         <tr><th>Patient Name</th><td><strong>{pt_obj['patient_name']}</strong></td><th>Age / Sex</th><td>{pt_obj.get('age_sex') or '-'}</td></tr>
         <tr><th>Admit Date</th><td><strong>{pt_obj['admit_date']}</strong></td><th>Bill Date</th><td><strong>{dis_d}</strong></td></tr>
         <tr><th>Consulting Doctor</th><td colspan="3">{pt_obj.get('doctor_name') or '-'}</td></tr>
+        """
+        summary_footer = f"""
+        <tr>
+          <th colspan="2" class="r">Gross Total / Total Advances / Net Balance</th>
+          <th class="r">₹{int(round(fin['gross_bill'])):,}</th>
+          <th class="r">₹{int(round(fin['total_paid'])):,}</th>
+          <th class="r">₹{int(round(fin['balance_due'])):,}</th>
+        </tr>
         """
     else:
         badge_txt = "DISCHARGE SUMMARY & FINAL BILL"
@@ -341,10 +497,24 @@ def build_bill_html(
         <tr><th>Diagnosis</th><td colspan="3">{pt_obj.get('diagnosis') or '-'}</td></tr>
         <tr><th>Clinical Summary & Advice</th><td colspan="3" style="white-space:pre-line;">{pt_obj.get('discharge_summary') or '-'}</td></tr>
         """
-
-    advance_row = ""
-    if adjusted_payments > 0:
-        advance_row = f"<tr><td colspan='4' class='r'>Less: Advance / Payments Adjusted</td><td class='r'>- ₹{int(round(adjusted_payments)):,}</td></tr>"
+        disc_row = ""
+        if fin["discount"] > 0:
+            disc_row = (
+                f"<tr><td colspan='4' class='r'>Less: Doctor Discount (On Hospital / Room Bill)</td>"
+                f"<td class='r'>- ₹{int(round(fin['discount'])):,}</td></tr>"
+            )
+        summary_footer = f"""
+        <tr>
+          <th colspan="2" class="r">Subtotal (Gross / Paid & Advances / Balance Before Discount)</th>
+          <th class="r">₹{int(round(fin['gross_bill'])):,}</th>
+          <th class="r">₹{int(round(fin['total_paid'])):,}</th>
+          <th class="r">₹{int(round(fin['gross_bill'] - fin['total_paid'])):,}</th>
+        </tr>
+        {disc_row}
+        <tr><th colspan="4" class="r">Net Payable Bill (After Discount)</th><th class="r">₹{int(round(fin['net_payable'])):,}</th></tr>
+        <tr><th colspan="4" class="r">Total Paid & Advances Adjusted</th><th class="r">₹{int(round(fin['total_paid'])):,}</th></tr>
+        <tr><th colspan="4" class="r">Final Balance Due</th><th class="r">₹{int(round(fin['balance_due'])):,}</th></tr>
+        """
 
     return f"""
     <div class="doc-badge" style="background:{badge_bg};color:{badge_col};">{badge_txt}</div>
@@ -354,32 +524,14 @@ def build_bill_html(
     <table>
       <tr>
         <th style="width:14%;">Date</th>
-        <th style="width:44%;">Particulars / Tests & Charges</th>
-        <th class="r" style="width:14%;">Qty / Unit</th>
-        <th class="r" style="width:14%;">Rate (₹)</th>
-        <th class="r" style="width:14%;">Amount (₹)</th>
+        <th style="width:44%;">Particulars / Charges</th>
+        <th class="r" style="width:14%;">Total (₹)</th>
+        <th class="r" style="width:14%;">Advance (₹)</th>
+        <th class="r" style="width:14%;">Balance (₹)</th>
       </tr>
-      <tr>
-        <td>{pt_obj['admit_date']}</td>
-        <td>IP Registration Fee</td>
-        <td class="r">1 Fixed</td>
-        <td class="r">₹{int(round(reg_v)):,}</td>
-        <td class="r">₹{int(round(reg_v)):,}</td>
-      </tr>
-      <tr>
-        <td>{dis_d}</td>
-        <td>Room & Nursing Package</td>
-        <td class="r">{fmt_days(s_days)}</td>
-        <td class="r">₹{int(round(d_rate)):,}</td>
-        <td class="r">₹{int(round(r_tot)):,}</td>
-      </tr>
-      {extra_rows}
-      <tr><th colspan="4" class="r">Gross Bill Total</th><th class="r">₹{int(round(g_bill)):,}</th></tr>
-      <tr><td colspan="4" class="r">Doctor / Hospital Discount</td><td class="r">- ₹{int(round(disc_a)):,}</td></tr>
-      <tr><th colspan="4" class="r">Net Payable Bill</th><th class="r">₹{int(round(n_pay)):,}</th></tr>
-      <tr><td colspan="4" class="r">Total Paid (Reg + Advance + Payments)</td><td class="r">₹{int(round(p_tot)):,}</td></tr>
-      {advance_row}
-      <tr><th colspan="4" class="r">Balance Due</th><th class="r">₹{int(round(b_due)):,}</th></tr>
+      {rows_html}
+      {adv_rows_html}
+      {summary_footer}
     </table>
     """
 
@@ -804,7 +956,7 @@ if cur_page == "🏠 Home":
           <tr><th>Reg Fee Paid</th><td>₹{int(s['reg_fee']):,}</td><th>Advance Paid</th><td><strong>₹{int(s['advance']):,}</strong></td></tr>
         </table>
         """
-        render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64, show_signatures=True)
+        render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64, show_signatures=False)
 
 # ==============================================================================
 # PAGE 2: DAILY CHARGES & ADVANCE (TOTAL AMOUNT, ADVANCE, BALANCE + NOTES)
@@ -937,12 +1089,32 @@ elif cur_page == "💉 Daily Charges":
             with st.expander(f"📋 View / Edit Current Ledger for {cur_pt['ip_no']} — {cur_pt['patient_name']}", expanded=True):
                 pt_entries = [x for x in entries if str(x.get("ip_no", "")).strip() == sel_ip]
                 if pt_entries:
-                    df_led = pd.DataFrame(pt_entries)
-                    keep_cols = [
-                        c for c in ["entry_id", "date", "entry_type", "description", "amount", "cash", "phonepe", "staff_name"]
-                        if c in df_led.columns
-                    ]
-                    st.dataframe(df_led[keep_cols], use_container_width=True, hide_index=True)
+                    led_rows = []
+                    for x in pt_entries:
+                        tot_v = int(round(num(x.get("amount", 0))))
+                        et = str(x.get("entry_type", "")).strip()
+                        if et in ("Reg Fee", "Advance", "Part Payment", "Final Settlement"):
+                            paid_v = int(round(num(x.get("cash", 0)) + num(x.get("phonepe", 0)))) or tot_v
+                            adv_v = paid_v
+                            bal_v = 0
+                        else:
+                            a_parsed, b_parsed = parse_adv_bal(x.get("description", ""), float(tot_v))
+                            adv_v = int(round(a_parsed))
+                            bal_v = int(round(b_parsed))
+                        clean_d = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(x.get("description", "")).strip()).strip()
+                        led_rows.append({
+                            "Entry ID": x.get("entry_id", ""),
+                            "Date": x.get("date", ""),
+                            "Type": et,
+                            "Details": clean_d,
+                            "Total (₹)": tot_v,
+                            "Advance (₹)": adv_v,
+                            "Balance (₹)": bal_v,
+                            "Cash (₹)": int(round(num(x.get("cash", 0)))),
+                            "PhonePe (₹)": int(round(num(x.get("phonepe", 0)))),
+                            "Staff": x.get("staff_name", ""),
+                        })
+                    st.dataframe(pd.DataFrame(led_rows), use_container_width=True, hide_index=True)
 
                     st.markdown("##### ✏️ Edit / Update Ledger Entry")
                     led_opts = ["Select"] + [
@@ -1030,27 +1202,27 @@ elif cur_page == "🧾 Discharge & Re-Print":
                         continue
                     pt_tx.append(x)
 
-                non_charge_types = ("Reg Fee", "Advance", "Part Payment", "Final Settlement")
-                extra_charges = sum(num(x.get("amount")) for x in pt_tx if x.get("entry_type") not in non_charge_types)
-
-                base_paid = num(d_pt.get("reg_fee", 0)) + num(d_pt.get("advance_paid", 0))
-                subsequent_paid = sum(
-                    num(x.get("cash")) + num(x.get("phonepe"))
-                    for x in pt_tx
-                    if x.get("description") not in ("IP Registration Fee", "Admission Advance")
-                )
-                already_paid = base_paid + subsequent_paid
-
                 c1, c2, c3, c4 = st.columns(4)
                 stay_days_str = c1.text_input("Room Days (use 0.5 for half day)", value=str(int(auto_days) if auto_days.is_integer() else auto_days), placeholder="1")
                 stay_days = max(0.5, zfloat(stay_days_str, 1.0))
-                room_total = stay_days * daily_rt
+                fin_est = compute_patient_financials(
+                    pt_obj=d_pt,
+                    tx_list=pt_tx,
+                    s_days=stay_days,
+                    d_rate=daily_rt,
+                    disc_a=0.0,
+                    extra_paid_now=0.0,
+                    is_provisional=True,
+                )
+                room_total = fin_est["r_tot"]
+                extra_charges = fin_est["charges_gross"]
+                already_paid = fin_est["total_paid"]
                 c2.metric("Room Package Total", f"₹{int(round(room_total)):,}", f"{fmt_days(stay_days)} × ₹{int(round(daily_rt)):,}")
-                c3.metric("Medicines / Tests / Extras", f"₹{int(round(extra_charges)):,}")
-                c4.metric("Advance & Paid", f"₹{int(round(already_paid)):,}")
+                c3.metric("Medicines / Tests / Extras", f"₹{int(round(extra_charges)):,}", f"Item Adv: ₹{int(round(fin_est['item_adv_total'])):,}")
+                c4.metric("Total Advances & Paid", f"₹{int(round(already_paid)):,}")
 
-                gross_bill = num(d_pt.get("reg_fee", 0)) + room_total + extra_charges
-                balance_after_advance = gross_bill - already_paid
+                gross_bill = fin_est["gross_bill"]
+                balance_after_advance = fin_est["balance_due"]
 
                 if st.button("📄 Generate Estimate Bill", use_container_width=True):
                     st.session_state["show_prov_bill_ip"] = d_ip
@@ -1154,7 +1326,7 @@ elif cur_page == "🧾 Discharge & Re-Print":
                   <tr><th>Reg Fee</th><td>₹{int(num(rp_pt['reg_fee'])):,}</td><th>Advance Paid</th><td><strong>₹{int(num(rp_pt['advance_paid'])):,}</strong></td></tr>
                 </table>
                 """
-                render_print_html(f"Admission Slip — {rp_ip}", body, logo_b64, show_signatures=True)
+                render_print_html(f"Admission Slip — {rp_ip}", body, logo_b64, show_signatures=False)
             else:
                 dis_d = rp_pt.get("discharge_date") or today_ddmmyyyy()
                 s_days = calc_stay_days(rp_pt.get("admit_date", ""), dis_d)
