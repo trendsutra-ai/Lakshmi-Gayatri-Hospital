@@ -137,6 +137,10 @@ def load_data(force: bool = False):
     return st.session_state["ip_data"]
 
 
+def get_room_no(r: dict) -> str:
+    return str(r.get("room_no") or r.get("unit_id") or "").strip()
+
+
 def num(v) -> float:
     try:
         return float(str(v).replace(",", "").strip() or 0)
@@ -398,14 +402,16 @@ if cur_page == "🏠 Home":
         st.markdown(f"**{flr}**")
         cols = st.columns(4)
         for idx, rm in enumerate(flr_rooms):
-            uid = rm.get("unit_id", "")
+            uid = get_room_no(rm)
             cat = rm.get("category", "")
             rt = int(num(rm.get("daily_rate", 0)))
             stt = str(rm.get("status", "Vacant")).strip()
             cip = str(rm.get("current_ip_no", "")).strip()
             pt_match = next((p for p in admitted_pts if p.get("ip_no") == cip), None)
             if pt_match:
-                pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}<br/><span style='font-size:11.5px;opacity:0.9;'>Admit: {pt_match.get('admit_date', '')}</span>"
+                pt_rt = int(num(pt_match.get("daily_rate_snapshot", rt)))
+                ac_tag = " | ❄️ A/C" if ("single" in str(cat).lower() and pt_rt > rt) else ""
+                pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}<br/><span style='font-size:11.5px;opacity:0.9;'>Admit: {pt_match.get('admit_date', '')}{ac_tag}</span>"
             else:
                 pt_label = ""
             css_cls = "bed-ot" if uid == "OT" else ("bed-occ" if stt == "Occupied" else "bed-vacant")
@@ -427,10 +433,10 @@ if cur_page == "🏠 Home":
     st.subheader("➕ New IP Admission")
     vacant_rooms = [
         r for r in rooms
-        if str(r.get("status", "")).strip() != "Occupied" or str(r.get("unit_id", "")).strip() == "OT"
+        if str(r.get("status", "")).strip() != "Occupied" or get_room_no(r) == "OT"
     ]
     room_options = ["Select"] + [
-        f"{r.get('unit_id')} | {r.get('floor')} | {r.get('category')} (₹{int(num(r.get('daily_rate')))}/day)"
+        f"{get_room_no(r)} | {r.get('floor')} | {r.get('category')} (₹{int(num(r.get('daily_rate')))}/day)"
         for r in vacant_rooms
     ]
 
@@ -452,7 +458,7 @@ if cur_page == "🏠 Home":
         admit_dt = b2.date_input("Admit Date", value=now_ist().date(), format="DD-MM-YYYY")
         reg_mode = b3.selectbox("Reg Fee Mode", ["Cash", "PhonePe"])
 
-        ac_col, c1, c2, c3, c4 = st.columns([1.2, 1.1, 1.2, 1.2, 1.3])
+        ac_col, c1, c2, c3, c4 = st.columns([1.25, 1.1, 1.2, 1.2, 1.25])
         single_ac_req = ac_col.checkbox("Single Room A/C (+₹500/day)", value=False)
         reg_amt = c1.number_input("Reg Fee (₹)", min_value=0, value=None, step=50, placeholder=str(int(rate_map.get("REG_FEE", 200))))
         adv_cash = c2.number_input("Advance Cash (₹)", min_value=0, value=None, step=500, placeholder="0")
@@ -464,7 +470,7 @@ if cur_page == "🏠 Home":
                 st.warning("IP Number, Patient Name మరియు Room / Bed సెలెక్ట్ చేయడం తప్పనిసరి.")
             else:
                 unit_id = sel_room_lbl.split("|")[0].strip()
-                rm_obj = next((r for r in rooms if str(r.get("unit_id", "")).strip() == unit_id), {})
+                rm_obj = next((r for r in rooms if get_room_no(r) == unit_id), {})
                 base_rt = int(num(rm_obj.get("daily_rate", 0)))
                 is_single = "single" in str(rm_obj.get("category", "")).lower()
                 c_rt = zint(override_rate)
@@ -927,7 +933,7 @@ elif cur_page == "📂 1-Month History & Edit":
                     n_aadhar = ead2.text_input("Aadhar Number", value=hobj.get("aadhar_no", ""))
 
                     ep4, ep5, ep6 = st.columns(3)
-                    all_u = [r["unit_id"] for r in rooms]
+                    all_u = [get_room_no(r) for r in rooms]
                     u_i = all_u.index(hobj["unit_id"]) if hobj.get("unit_id") in all_u else 0
                     n_unit = ep4.selectbox("Room / Bed", all_u, index=u_i)
                     n_doc = ep5.text_input("Doctor", value=hobj.get("doctor_name", ""))
