@@ -452,7 +452,8 @@ if cur_page == "🏠 Home":
         admit_dt = b2.date_input("Admit Date", value=now_ist().date(), format="DD-MM-YYYY")
         reg_mode = b3.selectbox("Reg Fee Mode", ["Cash", "PhonePe"])
 
-        c1, c2, c3, c4 = st.columns(4)
+        ac_col, c1, c2, c3, c4 = st.columns([1.2, 1.1, 1.2, 1.2, 1.3])
+        single_ac_req = ac_col.checkbox("Single Room A/C (+₹500/day)", value=False)
         reg_amt = c1.number_input("Reg Fee (₹)", min_value=0, value=None, step=50, placeholder=str(int(rate_map.get("REG_FEE", 200))))
         adv_cash = c2.number_input("Advance Cash (₹)", min_value=0, value=None, step=500, placeholder="0")
         adv_phonepe = c3.number_input("Advance PhonePe (₹)", min_value=0, value=None, step=500, placeholder="0")
@@ -463,10 +464,15 @@ if cur_page == "🏠 Home":
                 st.warning("IP Number, Patient Name మరియు Room / Bed సెలెక్ట్ చేయడం తప్పనిసరి.")
             else:
                 unit_id = sel_room_lbl.split("|")[0].strip()
+                rm_obj = next((r for r in rooms if str(r.get("unit_id", "")).strip() == unit_id), {})
+                base_rt = int(num(rm_obj.get("daily_rate", 0)))
+                is_single = "single" in str(rm_obj.get("category", "")).lower()
+                c_rt = zint(override_rate)
+                if c_rt == 0 and base_rt > 0:
+                    c_rt = base_rt + (500 if (single_ac_req and is_single) else 0)
                 r_fee = zint(reg_amt)
                 a_cash = zint(adv_cash)
                 a_pp = zint(adv_phonepe)
-                c_rt = zint(override_rate)
                 res = api_call({
                     "action": "admit_patient",
                     "ip_no": custom_ip_no.strip(),
