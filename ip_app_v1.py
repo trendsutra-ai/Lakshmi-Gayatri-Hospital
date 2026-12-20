@@ -180,10 +180,10 @@ def is_patient_ac(pt_obj: dict, base_room_rate: float = 0.0) -> bool:
         return True
     if str(val_ac or "").strip().lower() in ("false", "0", "no"):
         return False
-    raw_cat = str(pt_obj.get("room_category", "")).strip().lower()
+    raw_cat = clean_category(pt_obj.get("room_category", "")).lower()
     if "non-ac" in raw_cat or "non ac" in raw_cat or "nonac" in raw_cat:
         return False
-    if "(ac)" in raw_cat or "a/c" in raw_cat or "deluxe" in raw_cat:
+    if "(a/c)" in raw_cat or "(ac)" in raw_cat:
         return True
     snap_rt = num(pt_obj.get("daily_rate_snapshot", 0))
     if base_room_rate > 0 and snap_rt > base_room_rate:
@@ -193,7 +193,7 @@ def is_patient_ac(pt_obj: dict, base_room_rate: float = 0.0) -> bool:
 
 def format_room_display(pt_obj: dict, base_room_rate: float = 0.0) -> str:
     unit_id = str(pt_obj.get("unit_id", "")).strip()
-    return f"{unit_id} (AC)" if is_patient_ac(pt_obj, base_room_rate) else unit_id
+    return f"{unit_id} (A/C)" if is_patient_ac(pt_obj, base_room_rate) else unit_id
 
 
 def zint(val) -> int:
@@ -286,9 +286,7 @@ def compute_patient_financials(
     non_charge_types = ("Reg Fee", "Advance", "Part Payment", "Final Settlement")
     charge_tx = [x for x in tx_list if x.get("entry_type") not in non_charge_types]
 
-    # Separate hospital advances vs item-wise advances (Medicine, Lab / Scan, etc.)
     general_advances = []
-    # Check if IP_Patients advance_paid is already represented in tx_list
     adv_entries = [x for x in tx_list if x.get("entry_type") == "Advance"]
     if adv_entries:
         for x in adv_entries:
@@ -303,7 +301,6 @@ def compute_patient_financials(
         if pt_adv > 0:
             general_advances.append((pt_obj.get("admit_date", ""), "Admission Advance", pt_adv))
 
-    # Part payments / direct cash+phonepe paid on charges
     part_payments = []
     for x in tx_list:
         et = str(x.get("entry_type", "")).strip()
@@ -314,14 +311,12 @@ def compute_patient_financials(
             lbl = str(x.get("description", "")).strip() or et
             part_payments.append((x.get("date", ""), f"{et} ({lbl})" if et != lbl else et, cp))
 
-    # Charge rows with Total, Advance, Balance breakdown
     charge_rows = []
     item_adv_total = 0.0
     charges_gross = 0.0
     for x in charge_tx:
         tot_v = num(x.get("amount", 0))
         adv_v, bal_v = parse_adv_bal(x.get("description", ""), tot_v)
-        # Clean description by removing [Adv: ..., Bal: ...] tag for neat display
         raw_desc = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(x.get("description", "")).strip()).strip()
         et = str(x.get("entry_type", "")).strip()
         lbl = et if (not raw_desc or raw_desc.lower() == et.lower()) else f"{et} — {raw_desc}"
@@ -340,7 +335,6 @@ def compute_patient_financials(
     if not is_provisional and num(pt_obj.get("total_bill")) > 0:
         gross_bill = num(pt_obj.get("total_bill"))
 
-    # Reg fee paid
     reg_entries = [x for x in tx_list if x.get("entry_type") == "Reg Fee"]
     if reg_entries:
         reg_paid = sum(num(x.get("cash")) + num(x.get("phonepe")) for x in reg_entries) or reg_v
@@ -350,12 +344,10 @@ def compute_patient_financials(
     gen_adv_total = sum(a[2] for a in general_advances)
     part_pay_total = sum(p[2] for p in part_payments)
 
-    # Total already paid/adjusted across Reg + General Advances + Item-level Advances + Part Payments + Final Settlement
     total_advances_and_paid = reg_paid + gen_adv_total + item_adv_total + part_pay_total + extra_paid_now
     if not is_provisional and num(pt_obj.get("paid_total")) > 0:
         total_advances_and_paid = num(pt_obj.get("paid_total"))
 
-    # Discount applies on Hospital / Room bill
     effective_disc = max(0.0, disc_a)
     net_payable = max(0.0, gross_bill - effective_disc)
     balance_due = net_payable - total_advances_and_paid
@@ -380,6 +372,20 @@ def compute_patient_financials(
     }
 
 
+def build_advance_receipt_html(adv_data: dict) -> str:
+    return f"""
+    <div class="doc-badge" style="background:#dcfce7;color:#166534;">HOSPITAL ADVANCE RECEIPT</div>
+    <table>
+      <tr><th>Receipt / Entry ID</th><td><strong>{adv_data.get('entry_id', '-')}</strong></td><th>Date</th><td><strong>{adv_data.get('date', '-')}</strong></td></tr>
+      <tr><th>IP Number</th><td><strong>{adv_data.get('ip_no', '-')}</strong></td><th>Room / Bed</th><td><strong>{adv_data.get('unit_id', '-')}</strong></td></tr>
+      <tr><th>Patient Name</th><td colspan="3"><strong>{adv_data.get('patient_name', '-')}</strong></td></tr>
+      <tr><th>Cash Paid</th><td>₹{int(round(num(adv_data.get('cash', 0)))):,}</td><th>PhonePe Paid</th><td>₹{int(round(num(adv_data.get('phonepe', 0)))):,}</td></tr>
+      <tr><th>Total Advance Received</th><td colspan="3"><strong style="font-size:15px;">₹{int(round(num(adv_data.get('total', 0)))):,}</strong></td></tr>
+      <tr><th>Notes / Remarks</th><td colspan="3">{adv_data.get('notes') or 'Hospital Advance'}</td></tr>
+    </table>
+    """
+
+
 def build_bill_html(
     pt_obj: dict,
     tx_list: list,
@@ -402,7 +408,6 @@ def build_bill_html(
     )
     room_disp = format_room_display(pt_obj, base_room_rate)
 
-    # Itemized rows with Total (₹), Advance (₹), Balance (₹)
     rows_html = f"""
       <tr>
         <td>{pt_obj['admit_date']}</td>
@@ -431,7 +436,6 @@ def build_bill_html(
             f"</tr>"
         )
 
-    # Separate Hospital Advances & Part Payments rows
     adv_rows_html = ""
     for ad_dt, ad_lbl, ad_amt in fin["general_advances"]:
         adv_rows_html += (
@@ -536,22 +540,28 @@ def build_bill_html(
     """
 
 
-def render_print_html(title: str, body_html: str, logo_b64: str, show_signatures: bool = True):
+def render_print_html(title: str, body_html: str, logo_b64: str, show_signatures: bool = True, sig_mode: str = ""):
     logo_tag = (
         f'<img src="data:image/png;base64,{logo_b64}" style="width:74px;height:74px;object-fit:contain;" />'
         if logo_b64
         else '<div style="width:68px;height:68px;border:2px solid #0b3d91;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#d32f2f;font-size:22px;">LG</div>'
     )
-    sig_html = (
-        """
+    mode = sig_mode or ("both" if show_signatures else "none")
+    if mode == "both":
+        sig_html = """
         <div class="sig">
           <span>Doctor / Authorized Sign</span>
           <span>Reception / Cashier Sign</span>
         </div>
         """
-        if show_signatures
-        else ""
-    )
+    elif mode == "reception":
+        sig_html = """
+        <div class="sig" style="justify-content:flex-end;">
+          <span>Reception / Cashier Sign</span>
+        </div>
+        """
+    else:
+        sig_html = ""
     html = f"""
     <!DOCTYPE html>
     <html>
@@ -767,7 +777,7 @@ if cur_page == "🏠 Home":
             cip = str(rm.get("current_ip_no", "")).strip()
             pt_match = next((p for p in admitted_pts if str(p.get("ip_no", "")).strip() == cip), None)
             if pt_match:
-                ac_tag = " | AC" if is_patient_ac(pt_match, float(rt)) else ""
+                ac_tag = " | A/C" if is_patient_ac(pt_match, float(rt)) else ""
                 pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}<br/><span style='font-size:11.5px;opacity:0.9;'>Admit: {pt_match.get('admit_date', '')}{ac_tag}</span>"
             else:
                 pt_label = ""
@@ -830,10 +840,26 @@ if cur_page == "🏠 Home":
                         "staff_name": active_staff,
                     }, refresh_cache=True)
                     if res.get("ok"):
+                        if qp_type == "Advance":
+                            st.session_state["last_adv_slip"] = {
+                                "entry_id": custom_eid,
+                                "date": today_ddmmyyyy(),
+                                "ip_no": q_pt["ip_no"],
+                                "unit_id": q_pt["unit_id"],
+                                "patient_name": q_pt["patient_name"],
+                                "cash": qc,
+                                "phonepe": qpp,
+                                "total": qc + qpp,
+                                "notes": qp_note.strip() or "Hospital Advance",
+                            }
                         st.success(f"Saved {qp_type} ({custom_eid}) for {q_pt['patient_name']}.")
                         st.rerun()
                     else:
                         st.error(res.get("error"))
+
+    if "last_adv_slip" in st.session_state:
+        adv_s = st.session_state["last_adv_slip"]
+        render_print_html(f"Advance Receipt — {adv_s['ip_no']}", build_advance_receipt_html(adv_s), logo_b64, sig_mode="reception")
 
     st.divider()
     st.subheader("➕ New IP Admission")
@@ -897,7 +923,7 @@ if cur_page == "🏠 Home":
                 a_cash = zint(adv_cash)
                 a_pp = zint(adv_phonepe)
                 chosen_reg_mode = "PhonePe" if reg_mode == "PhonePe" else "Cash"
-                room_cat_tag = "Single (AC)" if ac_selected else clean_category(rm_obj.get("category", ""))
+                room_cat_tag = "Single (A/C)" if ac_selected else clean_category(rm_obj.get("category", ""))
                 res = api_call({
                     "action": "admit_patient",
                     "ip_no": clean_ip,
@@ -956,7 +982,7 @@ if cur_page == "🏠 Home":
           <tr><th>Reg Fee Paid</th><td>₹{int(s['reg_fee']):,}</td><th>Advance Paid</th><td><strong>₹{int(s['advance']):,}</strong></td></tr>
         </table>
         """
-        render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64, show_signatures=False)
+        render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64, sig_mode="reception")
 
 # ==============================================================================
 # PAGE 2: DAILY CHARGES & ADVANCE (TOTAL AMOUNT, ADVANCE, BALANCE + NOTES)
@@ -1080,11 +1106,32 @@ elif cur_page == "💉 Daily Charges":
                                 last_err = res.get("error", "Save failed")
 
                         if saved_count == len(per_charge_rows):
+                            for idx, (chg, c_tot_s, c_adv_s, c_bal_s, c_note) in enumerate(per_charge_rows):
+                                if chg == "Advance":
+                                    adv_val = total_cash_v + total_pp_v
+                                    if adv_val <= 0:
+                                        adv_val = zint(c_tot_s) or zint(c_adv_s)
+                                    st.session_state["p2_adv_slip"] = {
+                                        "entry_id": make_ip_entry_id(cur_pt["ip_no"], entries, idx),
+                                        "date": fmt_ddmmyyyy(e_dt),
+                                        "ip_no": cur_pt["ip_no"],
+                                        "unit_id": cur_pt["unit_id"],
+                                        "patient_name": cur_pt["patient_name"],
+                                        "cash": total_cash_v if total_cash_v > 0 else adv_val,
+                                        "phonepe": total_pp_v,
+                                        "total": adv_val,
+                                        "notes": c_note or "Hospital Advance",
+                                    }
+                                    break
                             st.session_state["entry_form_seq"] = entry_fk + 1
                             st.success(f"Saved {saved_count} entry(s) for {cur_pt['ip_no']} — Total: ₹{int(round(total_bill_saved)):,}")
                             st.rerun()
                         else:
                             st.error(f"Saved {saved_count}/{len(per_charge_rows)}. Error: {last_err}")
+
+            if st.session_state.get("p2_adv_slip", {}).get("ip_no") == sel_ip:
+                p2_s = st.session_state["p2_adv_slip"]
+                render_print_html(f"Advance Receipt — {p2_s['ip_no']}", build_advance_receipt_html(p2_s), logo_b64, sig_mode="reception")
 
             with st.expander(f"📋 View / Edit Current Ledger for {cur_pt['ip_no']} — {cur_pt['patient_name']}", expanded=True):
                 pt_entries = [x for x in entries if str(x.get("ip_no", "")).strip() == sel_ip]
@@ -1154,6 +1201,33 @@ elif cur_page == "💉 Daily Charges":
                                         st.rerun()
                                     else:
                                         st.error(res.get("error"))
+
+                    adv_led_list = [x for x in pt_entries if str(x.get("entry_type", "")).strip() == "Advance"]
+                    if adv_led_list:
+                        st.markdown("##### 🧾 Print Advance Receipt Slip")
+                        adv_slip_opts = ["Select"] + [
+                            f"{x['entry_id']} | {x['date']} | ₹{int(round(num(x.get('cash', 0)) + num(x.get('phonepe', 0)) or num(x.get('amount', 0)))):,}"
+                            for x in reversed(adv_led_list)
+                        ]
+                        sel_adv_p = st.selectbox("Select Advance Entry to Print Slip", adv_slip_opts, index=0, key="p2_adv_print_sel")
+                        if sel_adv_p != "Select":
+                            aeid = sel_adv_p.split("|")[0].strip()
+                            aobj = next(x for x in adv_led_list if x["entry_id"] == aeid)
+                            ac_v = num(aobj.get("cash", 0))
+                            ap_v = num(aobj.get("phonepe", 0))
+                            at_v = (ac_v + ap_v) or num(aobj.get("amount", 0))
+                            slip_obj = {
+                                "entry_id": aeid,
+                                "date": aobj.get("date", ""),
+                                "ip_no": cur_pt["ip_no"],
+                                "unit_id": cur_pt["unit_id"],
+                                "patient_name": cur_pt["patient_name"],
+                                "cash": ac_v if (ac_v + ap_v) > 0 else at_v,
+                                "phonepe": ap_v,
+                                "total": at_v,
+                                "notes": aobj.get("description", "Hospital Advance"),
+                            }
+                            render_print_html(f"Advance Receipt — {aeid}", build_advance_receipt_html(slip_obj), logo_b64, sig_mode="reception")
                 else:
                     st.caption("No entries yet for this patient.")
 
@@ -1326,7 +1400,7 @@ elif cur_page == "🧾 Discharge & Re-Print":
                   <tr><th>Reg Fee</th><td>₹{int(num(rp_pt['reg_fee'])):,}</td><th>Advance Paid</th><td><strong>₹{int(num(rp_pt['advance_paid'])):,}</strong></td></tr>
                 </table>
                 """
-                render_print_html(f"Admission Slip — {rp_ip}", body, logo_b64, show_signatures=False)
+                render_print_html(f"Admission Slip — {rp_ip}", body, logo_b64, sig_mode="reception")
             else:
                 dis_d = rp_pt.get("discharge_date") or today_ddmmyyyy()
                 s_days = calc_stay_days(rp_pt.get("admit_date", ""), dis_d)
@@ -1438,7 +1512,76 @@ elif cur_page == "💸 Expenditure & Handover":
         f"Notes: {ho_info['notes'] or '-'}",
     ])
     wa_url = f"https://wa.me/{OWNER_WHATSAPP}?text={quote(wa_text)}"
-    st.markdown(f'<a class="wa-btn" href="{wa_url}" target="_blank">📲 Send Handover Report on WhatsApp</a>', unsafe_allow_html=True)
+    act_c1, act_c2 = st.columns([1.6, 1.4])
+    with act_c1:
+        st.markdown(f'<a class="wa-btn" href="{wa_url}" target="_blank">📲 Send Handover Report on WhatsApp</a>', unsafe_allow_html=True)
+    with act_c2:
+        if st.button("🖨️ Print Daily Handover Report (For Doctor)", use_container_width=True, key="print_ho_btn"):
+            st.session_state["show_ho_print"] = True
+
+    if st.session_state.get("show_ho_print"):
+        coll_rows_html = ""
+        for x in day_entries:
+            c_v = int(round(num(x.get("cash", 0))))
+            p_v = int(round(num(x.get("phonepe", 0))))
+            if c_v == 0 and p_v == 0:
+                continue
+            coll_rows_html += (
+                f"<tr>"
+                f"<td>{x.get('ip_no', '-')}</td>"
+                f"<td>{x.get('patient_name', '-')} (Room {x.get('unit_id', '-')})</td>"
+                f"<td>{x.get('entry_type', '-')}</td>"
+                f"<td class='r'>₹{c_v:,}</td>"
+                f"<td class='r'>₹{p_v:,}</td>"
+                f"</tr>"
+            )
+        if not coll_rows_html:
+            coll_rows_html = "<tr><td colspan='5' style='text-align:center;'>No collections recorded on this date</td></tr>"
+
+        exp_rows_html = ""
+        for x in day_exps:
+            ec_v = int(round(num(x.get("cash", 0))))
+            ep_v = int(round(num(x.get("phonepe", 0))))
+            exp_rows_html += (
+                f"<tr>"
+                f"<td>{x.get('category', '-')}</td>"
+                f"<td>{x.get('description', '-')}</td>"
+                f"<td class='r'>₹{ec_v:,}</td>"
+                f"<td class='r'>₹{ep_v:,}</td>"
+                f"</tr>"
+            )
+        if not exp_rows_html:
+            exp_rows_html = "<tr><td colspan='4' style='text-align:center;'>No expenditures on this date</td></tr>"
+
+        ho_body_html = f"""
+        <div class="doc-badge" style="background:#dbeafe;color:#1e3a8a;">DAILY IP & OT CASH HANDOVER REPORT</div>
+        <table>
+          <tr><th>Report Date</th><td><strong>{ho_info['date']}</strong></td><th>Reception Staff</th><td><strong>{ho_info['staff']}</strong></td></tr>
+          <tr><th>Handed Over To</th><td colspan="3"><strong>Dr K.V.Ram Kumar</strong></td></tr>
+        </table>
+        <table>
+          <tr><th colspan="2">Daily Cash & PhonePe Summary</th></tr>
+          <tr><td>Total Cash Collected</td><td class="r"><strong>₹{ho_info['cash_in']:,}</strong></td></tr>
+          <tr><td>Total PhonePe Collected</td><td class="r"><strong>₹{ho_info['phonepe_in']:,}</strong></td></tr>
+          <tr><td>Less: Cash Expenditure</td><td class="r">- ₹{ho_info['cash_exp']:,}</td></tr>
+          <tr><td>PhonePe Expenditure (Info)</td><td class="r">₹{int(pp_exp):,}</td></tr>
+          <tr><th>Net Cash Expected</th><th class="r">₹{ho_info['expected_cash']:,}</th></tr>
+          <tr><th>Cash Handed Over to Doctor</th><th class="r">₹{ho_info['handed']:,}</th></tr>
+          <tr><td>Pending Cash Balance</td><td class="r"><strong>₹{ho_info['pending']:,}</strong></td></tr>
+          <tr><td>Notes</td><td>{ho_info['notes'] or '-'}</td></tr>
+        </table>
+        <table>
+          <tr><th colspan="5">Collection Details ({ho_dt_str})</th></tr>
+          <tr><th>IP No</th><th>Patient / Room</th><th>Particulars</th><th class="r">Cash (₹)</th><th class="r">PhonePe (₹)</th></tr>
+          {coll_rows_html}
+        </table>
+        <table>
+          <tr><th colspan="4">Expenditure Details ({ho_dt_str})</th></tr>
+          <tr><th>Category</th><th>Description</th><th class="r">Cash (₹)</th><th class="r">PhonePe (₹)</th></tr>
+          {exp_rows_html}
+        </table>
+        """
+        render_print_html(f"Daily Handover Report — {ho_info['date']}", ho_body_html, logo_b64, sig_mode="both")
 
     if day_exps:
         st.markdown(f"#### Today's Expenditures ({ho_dt_str}) — View / Edit")
