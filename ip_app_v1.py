@@ -194,7 +194,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str):
       th, td {{ border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; color: #111827; }}
       th {{ background: #f1f5f9; font-weight: 700; }}
       .r {{ text-align: right; }}
-      .sig {{ display: flex; justify-content: flex-end; margin-top: 34px; font-size: 13px; font-weight: 700; color: #111827; }}
+      .sig {{ display: flex; justify-content: flex-end; margin-top: 36px; font-size: 13px; font-weight: 700; color: #111827; }}
       @media print {{ .no-print {{ display: none !important; }} body {{ padding: 0; }} }}
     </style>
     </head>
@@ -217,23 +217,26 @@ def render_print_html(title: str, body_html: str, logo_b64: str):
     </body>
     </html>
     """
-    components.html(html, height=560, scrolling=True)
+    components.html(html, height=580, scrolling=True)
 
 
-# ---------------- BRIGHT READABLE DARK UI (3-DOTS MENU KEPT) ----------------
+# ---------------- ADAPTIVE DARK / LIGHT CSS (WORKS WITH 3-DOTS THEME SWITCHER) ----------------
 st.markdown(
     """
     <style>
-      html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"], .stApp {
-        background-color: #0b1120 !important;
-        color: #f8fafc !important;
-      }
       header[data-testid="stHeader"] {
         background: transparent !important;
       }
-      /* Keep 3-dots menu visible; hide only Deploy button */
-      .stAppDeployButton, [data-testid="stDecoration"] {
+      /* Hide Share, Star, Edit, GitHub icons on top right — keep ONLY 3-dots menu */
+      [data-testid="stToolbarActions"],
+      button[data-testid="stBaseButton-header"],
+      .stAppDeployButton,
+      [data-testid="stDecoration"] {
         display: none !important;
+      }
+      #MainMenu {
+        visibility: visible !important;
+        display: block !important;
       }
       .block-container {
         padding-top: 2.0rem !important;
@@ -241,76 +244,36 @@ st.markdown(
         max-width: 1300px;
       }
 
-      /* Bright readable labels, captions, markdown, radio text everywhere */
-      label, label p, [data-testid="stWidgetLabel"] p, .stMarkdown p, .stMarkdown span,
-      [data-testid="stCaptionContainer"] p, div[role="radiogroup"] label p,
-      [data-testid="stMetricLabel"] p, [data-testid="stMetricValue"] {
-        color: #f8fafc !important;
-      }
-      [data-testid="stCaptionContainer"] p {
-        color: #cbd5e1 !important;
-      }
-
       .hosp-banner {
         display: flex; align-items: center; justify-content: center; text-align: center; gap: 20px;
         background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%);
         border: 2px solid #3b82f6; border-radius: 12px;
-        padding: 15px 22px; margin: 2px auto 12px auto; box-shadow: 0 4px 14px rgba(15,23,42,0.45);
+        padding: 15px 22px; margin: 2px auto 12px auto; box-shadow: 0 4px 14px rgba(15,23,42,0.35);
       }
       .hosp-name { font-size: 31px; font-weight: 900; color: #ffffff !important; margin: 0; line-height: 1.2; }
       .hosp-addr { font-size: 13.5px; color: #e2e8f0 !important; margin: 4px 0 0 0; line-height: 1.35; }
 
-      /* Secondary & Form Submit Buttons — always high-contrast dark slate with bright white text */
-      button[kind="secondary"], button[kind="secondaryFormSubmit"],
-      .stButton > button:not([kind="primary"]), [data-testid="stFormSubmitButton"] > button {
-        background-color: #1e293b !important;
-        color: #ffffff !important;
-        border: 1.5px solid #60a5fa !important;
-        font-weight: 700 !important;
-      }
-      button[kind="secondary"]:hover, button[kind="secondaryFormSubmit"]:hover,
-      .stButton > button:not([kind="primary"]):hover, [data-testid="stFormSubmitButton"] > button:hover {
-        background-color: #2563eb !important;
-        color: #ffffff !important;
-        border-color: #93c5fd !important;
-      }
-
-      /* Inputs & Disabled Locked Inputs — bright readable white text */
-      input, textarea, select, [data-baseweb="select"] > div {
-        background-color: #0f172a !important;
-        color: #ffffff !important;
-        -webkit-text-fill-color: #ffffff !important;
-        border-color: #475569 !important;
-      }
-      input:disabled, textarea:disabled {
-        background-color: #172033 !important;
-        color: #f8fafc !important;
-        -webkit-text-fill-color: #f8fafc !important;
-        opacity: 1 !important;
-        border-color: #3b82f6 !important;
-        font-weight: 700 !important;
-      }
+      /* Lighter placeholder / watermark text inside containers */
       input::placeholder, textarea::placeholder {
-        color: #94a3b8 !important;
-        -webkit-text-fill-color: #94a3b8 !important;
-        opacity: 1 !important;
+        color: #64748b !important;
+        -webkit-text-fill-color: #64748b !important;
+        opacity: 0.72 !important;
+        font-weight: 400 !important;
       }
 
-      div[data-testid="stForm"] {
-        background-color: #111827 !important;
-        border: 1px solid #334155 !important;
-        border-radius: 10px;
-        padding: 14px !important;
+      /* Locked Reception & Date inputs crisp & readable in both Light & Dark themes */
+      input:disabled, textarea:disabled {
+        opacity: 1 !important;
+        font-weight: 700 !important;
       }
 
       .bed-card {
         border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;
-        border: 1.5px solid #334155; font-size: 12.5px; line-height: 1.4;
-        color: #f8fafc !important;
+        border: 1.5px solid #334155; font-size: 12.5px; line-height: 1.45;
       }
-      .bed-vacant { background: #052e16; border-color: #22c55e; }
-      .bed-occ    { background: #450a0a; border-color: #ef4444; }
-      .bed-ot     { background: #172554; border-color: #3b82f6; }
+      .bed-vacant { background: #052e16; border-color: #22c55e; color: #f8fafc !important; }
+      .bed-occ    { background: #450a0a; border-color: #ef4444; color: #f8fafc !important; }
+      .bed-ot     { background: #172554; border-color: #3b82f6; color: #f8fafc !important; }
 
       .wa-btn {
         display: inline-block; background: #16a34a; color: #ffffff !important;
@@ -343,7 +306,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ---------------- LOGIN GATE (RECEPTION LOGIN) ----------------
+# ---------------- RECEPTION LOGIN GATE ----------------
 staff_pins = get_staff_pins()
 if "locked_staff" not in st.session_state:
     st.markdown("### 🔐 Reception Login")
@@ -424,7 +387,7 @@ admitted_pts = [p for p in patients if str(p.get("status", "")).strip() == "Admi
 cur_page = st.session_state["nav_page"]
 
 # ==============================================================================
-# PAGE 1: HOME & NEW ADMISSION (BLANK ON SAVE, NO STALE PRE-FILLS)
+# PAGE 1: HOME & NEW ADMISSION (WITH ADDRESS & AADHAR, DEFAULT SELECT ROOM)
 # ==============================================================================
 if cur_page == "🏠 Home":
     st.subheader("Floor-Wise Rooms & Beds")
@@ -441,7 +404,10 @@ if cur_page == "🏠 Home":
             stt = str(rm.get("status", "Vacant")).strip()
             cip = str(rm.get("current_ip_no", "")).strip()
             pt_match = next((p for p in admitted_pts if p.get("ip_no") == cip), None)
-            pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}" if pt_match else ""
+            if pt_match:
+                pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}<br/><span style='font-size:11.5px;opacity:0.9;'>Admit: {pt_match.get('admit_date', '')}</span>"
+            else:
+                pt_label = ""
             css_cls = "bed-ot" if uid == "OT" else ("bed-occ" if stt == "Occupied" else "bed-vacant")
             badge = "🔵 OT" if uid == "OT" else ("🔴 Occupied" if stt == "Occupied" else "🟢 Vacant")
             with cols[idx % 4]:
@@ -463,12 +429,11 @@ if cur_page == "🏠 Home":
         r for r in rooms
         if str(r.get("status", "")).strip() != "Occupied" or str(r.get("unit_id", "")).strip() == "OT"
     ]
-    room_options = [
+    room_options = ["Select"] + [
         f"{r.get('unit_id')} | {r.get('floor')} | {r.get('category')} (₹{int(num(r.get('daily_rate')))}/day)"
         for r in vacant_rooms
     ]
 
-    # Dynamic form counter guarantees 100% blank containers immediately after Save
     admit_fk = st.session_state.get("admit_form_seq", 0)
     with st.form(f"admit_form_{admit_fk}"):
         a0, a1, a2, a3 = st.columns([1.3, 2, 1, 1.5])
@@ -477,9 +442,13 @@ if cur_page == "🏠 Home":
         age_sex = a2.text_input("Age / Sex *", value="", placeholder="45 / M")
         phone = a3.text_input("Mobile Number", value="", placeholder="9876543210")
 
+        ad1, ad2 = st.columns([2.5, 1.5])
+        pt_address = ad1.text_input("Patient Address", value="", placeholder="Door No, Street, Village / City")
+        pt_aadhar = ad2.text_input("Aadhar Number", value="", placeholder="12-digit Aadhar Number")
+
         b0, b1, b2, b3 = st.columns([1.5, 2.3, 1.2, 1.1])
         doc_name = b0.selectbox("Consulting Doctor", DOCTOR_LIST)
-        sel_room_lbl = b1.selectbox("Select Vacant Room / Bed *", room_options if room_options else ["No Vacant Rooms"])
+        sel_room_lbl = b1.selectbox("Select Vacant Room / Bed *", room_options, index=0)
         admit_dt = b2.date_input("Admit Date", value=now_ist().date(), format="DD-MM-YYYY")
         reg_mode = b3.selectbox("Reg Fee Mode", ["Cash", "PhonePe"])
 
@@ -490,8 +459,8 @@ if cur_page == "🏠 Home":
         override_rate = c4.number_input("Custom Room Rate/Day (₹)", min_value=0, value=None, step=500, placeholder="0")
 
         if st.form_submit_button("✅ Save Admission", use_container_width=True):
-            if not pt_name.strip() or not custom_ip_no.strip() or not room_options:
-                st.warning("IP Number, Patient Name మరియు Vacant Room తప్పనిసరి.")
+            if not pt_name.strip() or not custom_ip_no.strip() or sel_room_lbl == "Select":
+                st.warning("IP Number, Patient Name మరియు Room / Bed సెలెక్ట్ చేయడం తప్పనిసరి.")
             else:
                 unit_id = sel_room_lbl.split("|")[0].strip()
                 r_fee = zint(reg_amt)
@@ -505,6 +474,8 @@ if cur_page == "🏠 Home":
                     "patient_name": pt_name.strip(),
                     "age_sex": age_sex.strip(),
                     "phone": phone.strip(),
+                    "address": pt_address.strip(),
+                    "aadhar_no": pt_aadhar.strip(),
                     "doctor_name": doc_name,
                     "unit_id": unit_id,
                     "daily_rate": c_rt,
@@ -522,6 +493,8 @@ if cur_page == "🏠 Home":
                         "patient_name": pt_name.strip(),
                         "age_sex": age_sex.strip(),
                         "phone": phone.strip(),
+                        "address": pt_address.strip(),
+                        "aadhar_no": pt_aadhar.strip(),
                         "doctor_name": doc_name,
                         "unit_id": unit_id,
                         "reg_fee": r_fee,
@@ -540,14 +513,15 @@ if cur_page == "🏠 Home":
           <tr><th>IP Number</th><td><strong>{s['ip_no']}</strong></td><th>Admit Date</th><td><strong>{s['admit_date']}</strong></td></tr>
           <tr><th>Patient Name</th><td>{s['patient_name']}</td><th>Age / Sex</th><td>{s['age_sex']}</td></tr>
           <tr><th>Room / Bed</th><td><strong>{s['unit_id']}</strong></td><th>Phone</th><td>{s['phone']}</td></tr>
-          <tr><th>Doctor</th><td>{s['doctor_name']}</td><th>Reg Fee Paid</th><td>₹{int(s['reg_fee']):,}</td></tr>
-          <tr><th>Advance Paid</th><td colspan="3"><strong>₹{int(s['advance']):,}</strong></td></tr>
+          <tr><th>Aadhar Number</th><td>{s.get('aadhar_no') or '-'}</td><th>Doctor</th><td>{s['doctor_name']}</td></tr>
+          <tr><th>Address</th><td colspan="3">{s.get('address') or '-'}</td></tr>
+          <tr><th>Reg Fee Paid</th><td>₹{int(s['reg_fee']):,}</td><th>Advance Paid</th><td><strong>₹{int(s['advance']):,}</strong></td></tr>
         </table>
         """
         render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64)
 
 # ==============================================================================
-# PAGE 2: DAILY CHARGES (BLANK ON SAVE, LEDGER ONLY FOR CURRENT SESSION/DAY)
+# PAGE 2: DAILY CHARGES & ADVANCE (MULTI-SELECT CHARGES + CLEAN LEDGER)
 # ==============================================================================
 elif cur_page == "💉 Daily Charges":
     render_back_bar("💉 Daily Charges & Advance")
@@ -555,7 +529,7 @@ elif cur_page == "💉 Daily Charges":
         st.info("ప్రస్తుతం Admitted పేషెంట్లు ఎవరూ లేరు.")
     else:
         pt_opts = [f"{p['ip_no']} — {p['patient_name']} (Room {p['unit_id']})" for p in admitted_pts]
-        sel_pt_lbl = st.selectbox("Select Admitted Patient", pt_opts, key="chg_pt")
+        sel_pt_lbl = st.selectbox("Select Patient", pt_opts, key="chg_pt")
         sel_ip = sel_pt_lbl.split("—")[0].strip()
         cur_pt = next(p for p in admitted_pts if p["ip_no"] == sel_ip)
 
@@ -568,35 +542,46 @@ elif cur_page == "💉 Daily Charges":
             "Lab / Scan": (0, "Test"),
             "Nursing / Extra": (0, "Day"),
         }
-        e_type = st.selectbox("Select Charge / Entry Type", list(charge_defaults.keys()), key="etype_sel")
-        def_rt, def_unit = charge_defaults[e_type]
+        selected_types = st.multiselect(
+            "Select Charges (select one or multiple)",
+            list(charge_defaults.keys()),
+            default=["Oxygen"],
+            key="etype_multi",
+        )
+        if not selected_types:
+            selected_types = ["Oxygen"]
+
+        primary_type = selected_types[0]
+        def_rt, def_unit = charge_defaults[primary_type]
         unit_choices = ["Hour", "Day", "Visit", "Test", "Fixed"]
         u_idx = unit_choices.index(def_unit) if def_unit in unit_choices else 0
 
         entry_fk = st.session_state.get("entry_form_seq", 0)
-        with st.form(f"entry_form_{entry_fk}_{e_type}"):
+        with st.form(f"entry_form_{entry_fk}_{'_'.join(selected_types)}"):
             e1, e2, e3, e4 = st.columns([1.2, 1.1, 1.1, 1.3])
             e_dt = e1.date_input("Date", value=now_ist().date(), format="DD-MM-YYYY")
-            e_basis = e2.selectbox("Work Unit", unit_choices, index=u_idx)
-            e_qty = e3.number_input(f"Qty ({e_basis}s)", min_value=0.5, value=1.0, step=0.5)
-            e_rate = e4.number_input(f"Rate per {e_basis} (₹)", min_value=0, value=def_rt if def_rt > 0 else None, step=50, placeholder="0")
+            e_basis = e2.selectbox("Unit", unit_choices, index=u_idx)
+            e_qty = e3.number_input("Qty", min_value=0.5, value=1.0, step=0.5)
+            e_rate = e4.number_input("Rate (₹)", min_value=0, value=def_rt if (len(selected_types) == 1 and def_rt > 0) else None, step=50, placeholder="0")
 
             f1, f2, f3 = st.columns([2, 1, 1])
-            e_desc = f1.text_input("Notes / Procedure / Doctor Name", value="", placeholder="e.g., Oxygen 3 Hours / OT 2 Hours")
-            e_cash = f2.number_input("Paid Cash Now (₹)", min_value=0, value=None, step=100, placeholder="0")
-            e_phonepe = f3.number_input("Paid PhonePe Now (₹)", min_value=0, value=None, step=100, placeholder="0")
+            e_desc = f1.text_input("Notes", value="", placeholder="e.g., Oxygen 3 Hours, RBS")
+            e_cash = f2.number_input("Cash Paid (₹)", min_value=0, value=None, step=100, placeholder="0")
+            e_phonepe = f3.number_input("PhonePe Paid (₹)", min_value=0, value=None, step=100, placeholder="0")
 
-            if st.form_submit_button("💾 Save Charge / Entry", use_container_width=True):
+            if st.form_submit_button("💾 Save", use_container_width=True):
+                combined_type = ", ".join(selected_types)
                 rt_val = zint(e_rate)
-                bill_amt = 0 if e_type == "Advance" else round(float(e_qty) * rt_val, 2)
+                is_only_adv = len(selected_types) == 1 and selected_types[0] == "Advance"
+                bill_amt = 0 if is_only_adv else round(float(e_qty) * rt_val, 2)
                 res = api_call({
                     "action": "add_entry",
                     "date": fmt_ddmmyyyy(e_dt),
                     "ip_no": cur_pt["ip_no"],
                     "patient_name": cur_pt["patient_name"],
                     "unit_id": cur_pt["unit_id"],
-                    "entry_type": e_type,
-                    "description": e_desc.strip() or f"{e_type} ({e_qty} {e_basis})",
+                    "entry_type": combined_type,
+                    "description": e_desc.strip() or f"{combined_type} ({e_qty} {e_basis})",
                     "unit_basis": e_basis,
                     "qty_val": e_qty,
                     "rate": rt_val,
@@ -607,7 +592,7 @@ elif cur_page == "💉 Daily Charges":
                 }, refresh_cache=True)
                 if res.get("ok"):
                     st.session_state["entry_form_seq"] = entry_fk + 1
-                    st.success(f"Saved {e_type} ({e_qty} {e_basis} × ₹{rt_val} = ₹{int(bill_amt):,})!")
+                    st.success(f"Saved: {combined_type} — ₹{int(bill_amt):,}")
                     st.rerun()
                 else:
                     st.error(res.get("error"))
@@ -615,12 +600,14 @@ elif cur_page == "💉 Daily Charges":
         with st.expander(f"📋 View Current Ledger for {cur_pt['ip_no']} — {cur_pt['patient_name']}", expanded=False):
             pt_entries = [x for x in entries if x.get("ip_no") == sel_ip]
             if pt_entries:
-                st.dataframe(pd.DataFrame(pt_entries), use_container_width=True, hide_index=True)
+                df_led = pd.DataFrame(pt_entries)
+                keep_cols = [c for c in ["date", "entry_type", "description", "qty_val", "rate", "amount", "cash", "phonepe", "staff_name"] if c in df_led.columns]
+                st.dataframe(df_led[keep_cols], use_container_width=True, hide_index=True)
             else:
                 st.caption("No entries yet for this patient.")
 
 # ==============================================================================
-# PAGE 3: DISCHARGE & RE-PRINT (FIXED DOUBLE-COUNT & NET PAYABLE CALCULATIONS)
+# PAGE 3: DISCHARGE & RE-PRINT (FIXED EXACT PATIENT PAID & BILL CALCULATIONS)
 # ==============================================================================
 elif cur_page == "🧾 Discharge & Re-Print":
     render_back_bar("🧾 Final Discharge & Re-Print")
@@ -641,15 +628,30 @@ elif cur_page == "🧾 Discharge & Re-Print":
             auto_days = calc_stay_days(d_pt["admit_date"], dis_dt_str)
             daily_rt = num(d_pt.get("daily_rate_snapshot", 0))
 
-            pt_tx = [x for x in entries if x.get("ip_no") == d_ip]
-            # Exclude non-billable payment rows from extra charges
+            # Filter entries strictly for this patient & current admission date onwards
+            admit_d_obj = parse_ddmmyyyy(d_pt.get("admit_date", ""))
+            pt_tx = []
+            for x in entries:
+                if str(x.get("ip_no", "")).strip() != d_ip:
+                    continue
+                if str(x.get("patient_name", "")).strip().lower() != str(d_pt.get("patient_name", "")).strip().lower():
+                    continue
+                ed = parse_ddmmyyyy(x.get("date", ""))
+                if admit_d_obj and ed and ed < admit_d_obj:
+                    continue
+                pt_tx.append(x)
+
             non_charge_types = ("Reg Fee", "Advance", "Part Payment", "Final Settlement")
             extra_charges = sum(num(x.get("amount")) for x in pt_tx if x.get("entry_type") not in non_charge_types)
 
-            # Accurate already paid: sum all cash+phonepe from ledger (or fallback to reg_fee + advance_paid if no ledger rows)
-            ledger_paid = sum(num(x.get("cash")) + num(x.get("phonepe")) for x in pt_tx)
-            sheet_paid = num(d_pt.get("reg_fee", 0)) + num(d_pt.get("advance_paid", 0))
-            already_paid = ledger_paid if pt_tx else sheet_paid
+            # Paid amount = Reg Fee + Advance Paid + any subsequent Part Payment / Advance entries
+            base_paid = num(d_pt.get("reg_fee", 0)) + num(d_pt.get("advance_paid", 0))
+            subsequent_paid = sum(
+                num(x.get("cash")) + num(x.get("phonepe"))
+                for x in pt_tx
+                if x.get("description") not in ("IP Registration Fee", "Admission Advance")
+            )
+            already_paid = base_paid + subsequent_paid
 
             c1, c2, c3, c4 = st.columns(4)
             stay_days = c1.number_input("Room Days", min_value=1, value=auto_days)
@@ -721,7 +723,11 @@ elif cur_page == "🧾 Discharge & Re-Print":
         rp_lbl = st.selectbox("Select Patient Record to Re-Print", all_opts, index=default_idx, key="rp_sel")
         rp_ip = rp_lbl.split("—")[0].strip()
         rp_pt = next(p for p in patients if p["ip_no"] == rp_ip)
-        rp_tx = [x for x in entries if x.get("ip_no") == rp_ip]
+        rp_tx = [
+            x for x in entries
+            if str(x.get("ip_no", "")).strip() == rp_ip
+            and str(x.get("patient_name", "")).strip().lower() == str(rp_pt.get("patient_name", "")).strip().lower()
+        ]
 
         doc_choice = st.radio("Document Type", ["Discharge Summary & Final Bill", "Admission Slip"], horizontal=True)
         if doc_choice == "Admission Slip":
@@ -731,8 +737,9 @@ elif cur_page == "🧾 Discharge & Re-Print":
               <tr><th>IP Number</th><td><strong>{rp_pt['ip_no']}</strong></td><th>Admit Date</th><td><strong>{rp_pt['admit_date']}</strong></td></tr>
               <tr><th>Patient Name</th><td>{rp_pt['patient_name']}</td><th>Age / Sex</th><td>{rp_pt['age_sex']}</td></tr>
               <tr><th>Room / Bed</th><td><strong>{rp_pt['unit_id']} ({rp_pt['room_category']})</strong></td><th>Phone</th><td>{rp_pt['phone']}</td></tr>
-              <tr><th>Doctor</th><td>{rp_pt['doctor_name']}</td><th>Reg Fee</th><td>₹{int(num(rp_pt['reg_fee'])):,}</td></tr>
-              <tr><th>Advance Paid</th><td colspan="3"><strong>₹{int(num(rp_pt['advance_paid'])):,}</strong></td></tr>
+              <tr><th>Aadhar Number</th><td>{rp_pt.get('aadhar_no') or '-'}</td><th>Doctor</th><td>{rp_pt['doctor_name']}</td></tr>
+              <tr><th>Address</th><td colspan="3">{rp_pt.get('address') or '-'}</td></tr>
+              <tr><th>Reg Fee</th><td>₹{int(num(rp_pt['reg_fee'])):,}</td><th>Advance Paid</th><td><strong>₹{int(num(rp_pt['advance_paid'])):,}</strong></td></tr>
             </table>
             """
             render_print_html(f"Admission Slip — {rp_ip}", body, logo_b64)
@@ -751,7 +758,11 @@ elif cur_page == "🧾 Discharge & Re-Print":
             g_bill = num(rp_pt.get("total_bill")) if num(rp_pt.get("total_bill")) > 0 else calc_g_bill
             disc_a = num(rp_pt.get("discount"))
             n_pay = max(0.0, g_bill - disc_a)
-            calc_paid = sum(num(x["cash"]) + num(x["phonepe"]) for x in rp_tx) if rp_tx else (num(rp_pt.get("reg_fee")) + num(rp_pt.get("advance_paid")))
+            calc_paid = num(rp_pt.get("reg_fee")) + num(rp_pt.get("advance_paid")) + sum(
+                num(x["cash"]) + num(x["phonepe"])
+                for x in rp_tx
+                if x.get("description") not in ("IP Registration Fee", "Admission Advance")
+            )
             p_tot = num(rp_pt.get("paid_total")) if num(rp_pt.get("paid_total")) > 0 else calc_paid
             b_due = n_pay - p_tot
 
@@ -760,6 +771,8 @@ elif cur_page == "🧾 Discharge & Re-Print":
             <table>
               <tr><th>IP Number</th><td><strong>{rp_pt['ip_no']}</strong></td><th>Room / Bed</th><td><strong>{rp_pt['unit_id']} ({rp_pt['room_category']})</strong></td></tr>
               <tr><th>Patient Name</th><td>{rp_pt['patient_name']}</td><th>Age / Sex</th><td>{rp_pt['age_sex']}</td></tr>
+              <tr><th>Phone</th><td>{rp_pt.get('phone') or '-'}</td><th>Aadhar Number</th><td>{rp_pt.get('aadhar_no') or '-'}</td></tr>
+              <tr><th>Address</th><td colspan="3">{rp_pt.get('address') or '-'}</td></tr>
               <tr><th>Admit Date</th><td><strong>{rp_pt['admit_date']}</strong></td><th>Discharge Date</th><td><strong>{dis_d}</strong></td></tr>
               <tr><th>Doctor</th><td>{rp_pt['doctor_name']}</td><th>Follow-Up Date</th><td><strong>{rp_pt.get('follow_up_date') or '-'}</strong></td></tr>
               <tr><th>Diagnosis</th><td colspan="3">{rp_pt.get('diagnosis') or '-'}</td></tr>
@@ -780,7 +793,7 @@ elif cur_page == "🧾 Discharge & Re-Print":
             render_print_html(f"Discharge Summary — {rp_ip}", body, logo_b64)
 
 # ==============================================================================
-# PAGE 4: EXPENDITURE & OWNER HANDOVER (BLANK ON SAVE + WHATSAPP)
+# PAGE 4: EXPENDITURE & OWNER HANDOVER
 # ==============================================================================
 elif cur_page == "💸 Expenditure & Handover":
     render_back_bar("💸 Expenditure & Owner Handover")
@@ -871,13 +884,13 @@ elif cur_page == "💸 Expenditure & Handover":
         st.dataframe(pd.DataFrame(day_exps), use_container_width=True, hide_index=True)
 
 # ==============================================================================
-# PAGE 5: 1-MONTH HISTORY & EDIT / SAVE / CONFIRM DELETE
+# PAGE 5: 1-MONTH HISTORY & EDIT / SAVE / CONFIRM DELETE (ADMISSION SLIP INCLUDED)
 # ==============================================================================
 elif cur_page == "📂 1-Month History & Edit":
     render_back_bar("📂 1-Month History & Edit / Save")
 
     h_tab1, h_tab2, h_tab3, h_tab4 = st.tabs([
-        "🛏️ Patients",
+        "🛏️ Patients & Admission Slip",
         "💳 Entries / Charges",
         "💸 Expenses & Handovers",
         "⚙️ Tariffs",
@@ -888,7 +901,7 @@ elif cur_page == "📂 1-Month History & Edit":
         st.caption(f"Showing {len(p_1m)} patient records from the last 30 days")
         if p_1m:
             st.dataframe(pd.DataFrame(p_1m), use_container_width=True, hide_index=True)
-            st.markdown("#### ✏️ Edit IP Number / Patient / Summary or 🗑️ Confirm Delete")
+            st.markdown("#### ✏️ Edit Admission Slip / Patient / Summary or 🗑️ Confirm Delete")
             p_opts = [f"{p['ip_no']} — {p['patient_name']} (Room {p['unit_id']} | {p['status']})" for p in reversed(p_1m)]
             sel_p = st.selectbox("Select Patient", p_opts, key="hist_p_sel")
             hip = sel_p.split("—")[0].strip()
@@ -902,23 +915,35 @@ elif cur_page == "📂 1-Month History & Edit":
                     n_name = ep1.text_input("Patient Name", value=hobj.get("patient_name", ""))
                     n_age = ep2.text_input("Age / Sex", value=hobj.get("age_sex", ""))
                     n_ph = ep3.text_input("Phone", value=hobj.get("phone", ""))
+
+                    ead1, ead2 = st.columns([2.5, 1.5])
+                    n_addr = ead1.text_input("Patient Address", value=hobj.get("address", ""))
+                    n_aadhar = ead2.text_input("Aadhar Number", value=hobj.get("aadhar_no", ""))
+
                     ep4, ep5, ep6 = st.columns(3)
                     all_u = [r["unit_id"] for r in rooms]
                     u_i = all_u.index(hobj["unit_id"]) if hobj.get("unit_id") in all_u else 0
                     n_unit = ep4.selectbox("Room / Bed", all_u, index=u_i)
                     n_doc = ep5.text_input("Doctor", value=hobj.get("doctor_name", ""))
                     n_rt = ep6.number_input("Daily Rate (₹)", min_value=0, value=int(num(hobj.get("daily_rate_snapshot", 0))))
+
+                    ef1, ef2 = st.columns(2)
+                    n_reg = ef1.number_input("Reg Fee (₹)", min_value=0, value=int(num(hobj.get("reg_fee", 0))))
+                    n_adv = ef2.number_input("Advance Paid (₹)", min_value=0, value=int(num(hobj.get("advance_paid", 0))))
+
                     n_diag = st.text_input("Diagnosis", value=hobj.get("diagnosis", ""))
                     n_sum = st.text_area("Discharge Summary", value=hobj.get("discharge_summary", ""), height=75)
-                    if st.form_submit_button("💾 Save Patient Changes", use_container_width=True):
+                    if st.form_submit_button("💾 Save Admission / Patient Changes", use_container_width=True):
                         res = api_call({
                             "action": "update_patient", "ip_no": hip, "new_ip_no": n_ip.strip(),
                             "patient_name": n_name.strip(), "age_sex": n_age.strip(), "phone": n_ph.strip(),
+                            "address": n_addr.strip(), "aadhar_no": n_aadhar.strip(),
                             "unit_id": n_unit, "doctor_name": n_doc.strip(), "daily_rate_snapshot": n_rt,
+                            "reg_fee": n_reg, "advance_paid": n_adv,
                             "diagnosis": n_diag.strip(), "discharge_summary": n_sum.strip(), "staff_name": active_staff,
                         }, refresh_cache=True)
                         if res.get("ok"):
-                            st.success("Patient details updated!")
+                            st.success("Admission / Patient details updated!")
                             st.rerun()
                         else:
                             st.error(res.get("error"))
