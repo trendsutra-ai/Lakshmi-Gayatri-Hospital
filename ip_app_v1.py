@@ -7,9 +7,16 @@ import requests
 import streamlit as st
 import streamlit.components.v1 as components
 
+def _get_favicon():
+    for fn in ["lg_logo.png", "lg_logo.png.png", "transparent.png", "logo.png"]:
+        if os.path.exists(fn):
+            return fn
+    return "🏥"
+
+
 st.set_page_config(
     page_title="Lakshmi Gayatri Hospital — IP & OT",
-    page_icon="🏥",
+    page_icon=_get_favicon(),
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -64,7 +71,7 @@ def is_within_1_month(date_str: str) -> bool:
 
 @st.cache_data(show_spinner=False)
 def get_logo_b64() -> str:
-    for fname in ["lg_logo.png", "transparent.png", "logo.png"]:
+    for fname in ["lg_logo.png", "lg_logo.png.png", "transparent.png", "logo.png"]:
         if os.path.exists(fname):
             with open(fname, "rb") as f:
                 return base64.b64encode(f.read()).decode("utf-8")
@@ -138,7 +145,22 @@ def load_data(force: bool = False):
 
 
 def get_room_no(r: dict) -> str:
-    return str(r.get("room_no") or r.get("unit_id") or "").strip()
+    for k in ("room_no", "unit_id", "Room No", "Room_No", ""):
+        v = str(r.get(k, "")).strip()
+        if v and v.lower() != "none":
+            return v
+    for k, v in r.items():
+        if k not in ("floor", "category", "daily_rate", "status", "current_ip_no", "notes"):
+            vs = str(v or "").strip()
+            if vs and vs.lower() != "none":
+                return vs
+    return ""
+
+
+def clean_category(cat: str) -> str:
+    s = str(cat or "").strip()
+    s = s.replace("(A/C +₹500 on req)", "").replace("(3-Sharing)", "").strip()
+    return s
 
 
 def num(v) -> float:
@@ -150,6 +172,13 @@ def num(v) -> float:
 
 def zint(val) -> int:
     return int(val) if val is not None else 0
+
+
+def is_date_locked(dt_str: str, staff: str) -> bool:
+    if staff == "Dr K.V.Ram Kumar":
+        return False
+    d_clean = str(dt_str or "").strip()
+    return any(str(h.get("date", "")).strip() == d_clean for h in handovers)
 
 
 def calc_stay_days(admit_ddmmyyyy: str, dis_ddmmyyyy: str) -> int:
@@ -403,31 +432,70 @@ if cur_page == "🏠 Home":
         cols = st.columns(4)
         for idx, rm in enumerate(flr_rooms):
             uid = get_room_no(rm)
-            cat = rm.get("category", "")
+            raw_cat = rm.get("category", "")
+            cat = clean_category(raw_cat)
             rt = int(num(rm.get("daily_rate", 0)))
             stt = str(rm.get("status", "Vacant")).strip()
             cip = str(rm.get("current_ip_no", "")).strip()
-            pt_match = next((p for p in admitted_pts if p.get("ip_no") == cip), None)
+            pt_match = next((p for p in admitted_pts if str(p.get("ip_no", "")).strip() == cip), None)
             if pt_match:
                 pt_rt = int(num(pt_match.get("daily_rate_snapshot", rt)))
-                ac_tag = " | ❄️ A/C" if ("single" in str(cat).lower() and pt_rt > rt) else ""
+                ac_tag = " | ❄️ A/C" if ("single" in str(raw_cat).lower() and pt_rt > rt) else ""
                 pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}<br/><span style='font-size:11.5px;opacity:0.9;'>Admit: {pt_match.get('admit_date', '')}{ac_tag}</span>"
             else:
                 pt_label = ""
             css_cls = "bed-ot" if uid == "OT" else ("bed-occ" if stt == "Occupied" else "bed-vacant")
             badge = "🔵 OT" if uid == "OT" else ("🔴 Occupied" if stt == "Occupied" else "🟢 Vacant")
+            title_lbl = "OT Block" if uid == "OT" else f"Room {uid}"
             with cols[idx % 4]:
                 st.markdown(
                     f"""
                     <div class="bed-card {css_cls}">
                       <div style="display:flex;justify-content:space-between;">
-                        <strong>Room {uid}</strong><span>{badge}</span>
+                        <strong>{title_lbl}</strong><span>{badge}</span>
                       </div>
                       <div>{cat} • <b>₹{rt:,}/day</b>{pt_label}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
+
+    if admitted_pts:
+        with st.expander("⚡ Quick Payment / Charge (For Occupied Rooms)", expanded=False):
+            qp1, qp2, qp3, qp4, qp5 = st.columns([2.2, 1.3, 1.1, 1.1, 1.5])
+            qp_opts = [f"{p['ip_no']} — {p['patient_name']} (Room {p['unit_id']})" for p in admitted_pts]
+            qp_sel = qp1.selectbox("Patient", qp_opts, key="qp_pt_sel")
+            qp_type = qp2.selectbox("Type", ["Part Payment", "Advance", "Oxygen", "RBS", "Referral Dr", "OT Charge"], key="qp_type_sel")
+            qp_cash = qp3.number_input("Cash (₹)", min_value=0, value=None, step=500, placeholder="0", key="qp_cash")
+            qp_pp = qp4.number_input("PhonePe (₹)", min_value=0, value=None, step=500, placeholder="0", key="qp_pp")
+            qp_note = qp5.text_input("Notes", value="", placeholder="Optional note", key="qp_note")
+            if st.button("⚡ Save Quick Entry", use_container_width=True, key="qp_save_btn"):
+                q_ip = qp_sel.split("—")[0].strip()
+                q_pt = next(p for p in admitted_pts if p["ip_no"] == q_ip)
+                qc, qpp = zint(qp_cash), zint(qp_pp)
+                is_pay = qp_type in ("Part Payment", "Advance")
+                amt_v = 0 if is_pay else (qc + qpp)
+                res = api_call({
+                    "action": "add_entry",
+                    "date": today_ddmmyyyy(),
+                    "ip_no": q_pt["ip_no"],
+                    "patient_name": q_pt["patient_name"],
+                    "unit_id": q_pt["unit_id"],
+                    "entry_type": qp_type,
+                    "description": qp_note.strip() or qp_type,
+                    "unit_basis": "Fixed",
+                    "qty_val": 1,
+                    "rate": amt_v,
+                    "amount": amt_v,
+                    "cash": qc,
+                    "phonepe": qpp,
+                    "staff_name": active_staff,
+                }, refresh_cache=True)
+                if res.get("ok"):
+                    st.success(f"Saved {qp_type} for {q_pt['patient_name']}!")
+                    st.rerun()
+                else:
+                    st.error(res.get("error"))
 
     st.divider()
     st.subheader("➕ New IP Admission")
@@ -436,7 +504,7 @@ if cur_page == "🏠 Home":
         if str(r.get("status", "")).strip() != "Occupied" or get_room_no(r) == "OT"
     ]
     room_options = ["Select"] + [
-        f"{get_room_no(r)} | {r.get('floor')} | {r.get('category')} (₹{int(num(r.get('daily_rate')))}/day)"
+        f"{get_room_no(r)} | {r.get('floor')} | {clean_category(r.get('category'))} (₹{int(num(r.get('daily_rate')))}/day)"
         for r in vacant_rooms
     ]
 
@@ -466,8 +534,18 @@ if cur_page == "🏠 Home":
         override_rate = c4.number_input("Custom Room Rate/Day (₹)", min_value=0, value=None, step=500, placeholder="0")
 
         if st.form_submit_button("✅ Save Admission", use_container_width=True):
-            if not pt_name.strip() or not custom_ip_no.strip() or sel_room_lbl == "Select":
+            clean_ip = custom_ip_no.strip()
+            clean_ph = phone.strip()
+            clean_aa = pt_aadhar.strip().replace(" ", "")
+            dup_ip = any(str(p.get("ip_no", "")).strip().lower() == clean_ip.lower() for p in patients)
+            if not pt_name.strip() or not clean_ip or sel_room_lbl == "Select":
                 st.warning("IP Number, Patient Name మరియు Room / Bed సెలెక్ట్ చేయడం తప్పనిసరి.")
+            elif dup_ip:
+                st.error(f"IP Number '{clean_ip}' ఇప్పటికే ఉంది! దయచేసి వేరే IP Number ఎంటర్ చేయండి.")
+            elif clean_ph and (not clean_ph.isdigit() or len(clean_ph) != 10):
+                st.warning("Mobile Number ఖచ్చితంగా 10 అంకెలు (digits) ఉండాలి.")
+            elif clean_aa and (not clean_aa.isdigit() or len(clean_aa) != 12):
+                st.warning("Aadhar Number ఖచ్చితంగా 12 అంకెలు (digits) ఉండాలి.")
             else:
                 unit_id = sel_room_lbl.split("|")[0].strip()
                 rm_obj = next((r for r in rooms if get_room_no(r) == unit_id), {})
@@ -609,12 +687,39 @@ elif cur_page == "💉 Daily Charges":
                 else:
                     st.error(res.get("error"))
 
-        with st.expander(f"📋 View Current Ledger for {cur_pt['ip_no']} — {cur_pt['patient_name']}", expanded=False):
-            pt_entries = [x for x in entries if x.get("ip_no") == sel_ip]
+        with st.expander(f"📋 View / Edit Current Ledger for {cur_pt['ip_no']} — {cur_pt['patient_name']}", expanded=True):
+            pt_entries = [x for x in entries if str(x.get("ip_no", "")).strip() == sel_ip]
             if pt_entries:
                 df_led = pd.DataFrame(pt_entries)
-                keep_cols = [c for c in ["date", "entry_type", "description", "qty_val", "rate", "amount", "cash", "phonepe", "staff_name"] if c in df_led.columns]
+                keep_cols = [c for c in ["entry_id", "date", "entry_type", "description", "qty_val", "rate", "amount", "cash", "phonepe", "staff_name"] if c in df_led.columns]
                 st.dataframe(df_led[keep_cols], use_container_width=True, hide_index=True)
+
+                st.markdown("##### ✏️ Quick Edit Ledger Entry")
+                led_opts = [f"{x['entry_id']} | {x['date']} | {x['entry_type']} (₹{x['amount']})" for x in reversed(pt_entries)]
+                sel_led_e = st.selectbox("Select Entry to Edit", led_opts, key="p2_edit_sel")
+                p2_eid = sel_led_e.split("|")[0].strip()
+                p2_eobj = next(x for x in pt_entries if x["entry_id"] == p2_eid)
+                with st.form(f"p2_inline_edit_{p2_eid}"):
+                    pe1, pe2, pe3, pe4 = st.columns(4)
+                    p2_nb = pe1.selectbox("Unit", unit_choices, index=unit_choices.index(p2_eobj.get("unit_basis", "Day")) if p2_eobj.get("unit_basis") in unit_choices else 0)
+                    p2_nq = pe2.number_input("Qty", min_value=0.5, value=max(0.5, num(p2_eobj.get("qty_val", 1))), step=0.5)
+                    p2_nr = pe3.number_input("Rate (₹)", min_value=0, value=int(num(p2_eobj.get("rate", 0))), step=50)
+                    p2_nd = pe4.text_input("Notes", value=p2_eobj.get("description", ""))
+                    pe5, pe6 = st.columns(2)
+                    p2_nc = pe5.number_input("Cash Paid (₹)", min_value=0, value=int(num(p2_eobj.get("cash", 0))))
+                    p2_np = pe6.number_input("PhonePe Paid (₹)", min_value=0, value=int(num(p2_eobj.get("phonepe", 0))))
+                    if st.form_submit_button("💾 Update Entry", use_container_width=True):
+                        if is_date_locked(p2_eobj.get("date", ""), active_staff):
+                            st.error("🔒 ఈ రోజు Owner Handover పూర్తయింది. కేవలం Dr K.V.Ram Kumar మాత్రమే ఎడిట్ చేయగలరు.")
+                        else:
+                            res = api_call({
+                            "action": "update_entry", "entry_id": p2_eid, "entry_type": p2_eobj.get("entry_type"),
+                            "unit_basis": p2_nb, "qty_val": p2_nq, "rate": p2_nr, "description": p2_nd,
+                            "cash": p2_nc, "phonepe": p2_np, "staff_name": active_staff,
+                        }, refresh_cache=True)
+                            if res.get("ok"):
+                                st.success("Entry updated!")
+                                st.rerun()
             else:
                 st.caption("No entries yet for this patient.")
 
@@ -892,8 +997,31 @@ elif cur_page == "💸 Expenditure & Handover":
     st.markdown(f'<a class="wa-btn" href="{wa_url}" target="_blank">📲 Send Handover Report on WhatsApp</a>', unsafe_allow_html=True)
 
     if day_exps:
-        st.markdown(f"#### Today's Expenditures ({ho_dt_str})")
+        st.markdown(f"#### Today's Expenditures ({ho_dt_str}) — View / Edit")
         st.dataframe(pd.DataFrame(day_exps), use_container_width=True, hide_index=True)
+        ex_opts_p4 = [f"{x['exp_id']} | {x['category']} — {x.get('description','')} (₹{x['amount']})" for x in reversed(day_exps)]
+        sel_ex_p4 = st.selectbox("Select Expenditure to Edit", ex_opts_p4, key="p4_ex_edit_sel")
+        p4_ex_id = sel_ex_p4.split("|")[0].strip()
+        p4_ex_obj = next(x for x in day_exps if x["exp_id"] == p4_ex_id)
+        ex_cats = ["Oxygen Refill", "Housekeeping / Cleaning", "Lab / Outsource", "Staff Tea / Snacks", "Maintenance", "Other"]
+        with st.form(f"p4_edit_exp_{p4_ex_id}"):
+            ec1, ec2, ec3, ec4 = st.columns([1.4, 2, 1, 1])
+            nex_cat = ec1.selectbox("Category", ex_cats, index=ex_cats.index(p4_ex_obj.get("category")) if p4_ex_obj.get("category") in ex_cats else 0)
+            nex_desc = ec2.text_input("Details", value=p4_ex_obj.get("description", ""))
+            nex_cash = ec3.number_input("Cash (₹)", min_value=0, value=int(num(p4_ex_obj.get("cash", 0))))
+            nex_pp = ec4.number_input("PhonePe (₹)", min_value=0, value=int(num(p4_ex_obj.get("phonepe", 0))))
+            if st.form_submit_button("💾 Save Expenditure Changes", use_container_width=True):
+                if is_date_locked(p4_ex_obj.get("date", ho_dt_str), active_staff):
+                    st.error("🔒 ఈ రోజు Owner Handover పూర్తయింది. కేవలం Dr K.V.Ram Kumar మాత్రమే ఎడిట్ చేయగలరు.")
+                else:
+                    res = api_call({
+                        "action": "update_expense", "exp_id": p4_ex_id, "date": p4_ex_obj.get("date", ho_dt_str),
+                        "category": nex_cat, "description": nex_desc.strip(), "cash": nex_cash, "phonepe": nex_pp,
+                        "staff_name": active_staff,
+                    }, refresh_cache=True)
+                    if res.get("ok"):
+                        st.success("Expenditure updated!")
+                        st.rerun()
 
 # ==============================================================================
 # PAGE 5: 1-MONTH HISTORY & EDIT / SAVE / CONFIRM DELETE (ADMISSION SLIP INCLUDED)
@@ -946,7 +1074,10 @@ elif cur_page == "📂 1-Month History & Edit":
                     n_diag = st.text_input("Diagnosis", value=hobj.get("diagnosis", ""))
                     n_sum = st.text_area("Discharge Summary", value=hobj.get("discharge_summary", ""), height=75)
                     if st.form_submit_button("💾 Save Admission / Patient Changes", use_container_width=True):
-                        res = api_call({
+                        if is_date_locked(hobj.get("admit_date", ""), active_staff):
+                            st.error("🔒 ఈ రోజు Owner Handover పూర్తయింది. కేవలం Dr K.V.Ram Kumar మాత్రమే ఎడిట్ చేయగలరు.")
+                        else:
+                            res = api_call({
                             "action": "update_patient", "ip_no": hip, "new_ip_no": n_ip.strip(),
                             "patient_name": n_name.strip(), "age_sex": n_age.strip(), "phone": n_ph.strip(),
                             "address": n_addr.strip(), "aadhar_no": n_aadhar.strip(),
@@ -954,11 +1085,11 @@ elif cur_page == "📂 1-Month History & Edit":
                             "reg_fee": n_reg, "advance_paid": n_adv,
                             "diagnosis": n_diag.strip(), "discharge_summary": n_sum.strip(), "staff_name": active_staff,
                         }, refresh_cache=True)
-                        if res.get("ok"):
-                            st.success("Admission / Patient details updated!")
-                            st.rerun()
-                        else:
-                            st.error(res.get("error"))
+                            if res.get("ok"):
+                                st.success("Admission / Patient details updated!")
+                                st.rerun()
+                            else:
+                                st.error(res.get("error"))
             with c2:
                 st.warning(f"Delete **{hip}** ({hobj.get('patient_name')})?")
                 chk_p = st.checkbox("Confirm Delete Patient Record", key="chk_del_pt")
@@ -989,14 +1120,17 @@ elif cur_page == "📂 1-Month History & Edit":
                 nc = u5.number_input("Cash (₹)", min_value=0, value=int(num(eobj.get("cash", 0))))
                 np = u6.number_input("PhonePe (₹)", min_value=0, value=int(num(eobj.get("phonepe", 0))))
                 if st.form_submit_button("💾 Save Entry Changes", use_container_width=True):
-                    res = api_call({
+                    if is_date_locked(eobj.get("date", ""), active_staff):
+                        st.error("🔒 ఈ రోజు Owner Handover పూర్తయింది. కేవలం Dr K.V.Ram Kumar మాత్రమే ఎడిట్ చేయగలరు.")
+                    else:
+                        res = api_call({
                         "action": "update_entry", "entry_id": heid, "entry_type": eobj.get("entry_type"),
                         "unit_basis": nb, "qty_val": nq, "rate": nr, "description": nd,
                         "cash": nc, "phonepe": np, "staff_name": active_staff,
                     }, refresh_cache=True)
-                    if res.get("ok"):
-                        st.success("Entry updated!")
-                        st.rerun()
+                        if res.get("ok"):
+                            st.success("Entry updated!")
+                            st.rerun()
             chk_e = st.checkbox(f"Confirm Delete Entry {heid}", key="chk_del_hist_e")
             if st.button("🗑️ Delete Entry", disabled=not chk_e):
                 res = api_call({"action": "delete_row", "sheet_name": "IP_Entries", "ref_id": heid}, refresh_cache=True)
@@ -1011,8 +1145,25 @@ elif cur_page == "📂 1-Month History & Edit":
         if ex_1m:
             st.dataframe(pd.DataFrame(ex_1m), use_container_width=True, hide_index=True)
             ex_ids = [f"{x['exp_id']} | {x['date']} | {x['category']} (₹{x['amount']})" for x in reversed(ex_1m)]
-            sel_ex = st.selectbox("Select Expense to Delete", ex_ids, key="del_ex_sel")
+            sel_ex = st.selectbox("Select Expense to Edit / Delete", ex_ids, key="del_ex_sel")
             ex_id_val = sel_ex.split("|")[0].strip()
+            ex_obj = next(x for x in ex_1m if x["exp_id"] == ex_id_val)
+            ex_cats = ["Oxygen Refill", "Housekeeping / Cleaning", "Lab / Outsource", "Staff Tea / Snacks", "Maintenance", "Other"]
+            with st.form(f"h_edit_exp_{ex_id_val}"):
+                he1, he2, he3, he4 = st.columns([1.4, 2, 1, 1])
+                hec = he1.selectbox("Category", ex_cats, index=ex_cats.index(ex_obj.get("category")) if ex_obj.get("category") in ex_cats else 0)
+                hed = he2.text_input("Details", value=ex_obj.get("description", ""))
+                heca = he3.number_input("Cash (₹)", min_value=0, value=int(num(ex_obj.get("cash", 0))))
+                hepp = he4.number_input("PhonePe (₹)", min_value=0, value=int(num(ex_obj.get("phonepe", 0))))
+                if st.form_submit_button("💾 Save Expense Changes", use_container_width=True):
+                    res = api_call({
+                        "action": "update_expense", "exp_id": ex_id_val, "date": ex_obj.get("date"),
+                        "category": hec, "description": hed.strip(), "cash": heca, "phonepe": hepp,
+                        "staff_name": active_staff,
+                    }, refresh_cache=True)
+                    if res.get("ok"):
+                        st.success("Expense updated!")
+                        st.rerun()
             chk_ex = st.checkbox(f"Confirm Delete {ex_id_val}", key="chk_del_ex")
             if st.button("🗑️ Delete Expense", disabled=not chk_ex):
                 res = api_call({"action": "delete_row", "sheet_name": "IP_Expenses", "ref_id": ex_id_val}, refresh_cache=True)
@@ -1023,12 +1174,68 @@ elif cur_page == "📂 1-Month History & Edit":
         st.markdown(f"**Owner Handovers (Last 30 Days — {len(ho_1m)})**")
         if ho_1m:
             st.dataframe(pd.DataFrame(ho_1m), use_container_width=True, hide_index=True)
+            ho_ids = [f"{x['handover_id']} | {x['date']} | Handed ₹{x['handed_over_owner']}" for x in reversed(ho_1m)]
+            sel_ho = st.selectbox("Select Handover to Edit / Delete", ho_ids, key="edit_ho_sel")
+            ho_id_val = sel_ho.split("|")[0].strip()
+            ho_obj = next(x for x in ho_1m if x["handover_id"] == ho_id_val)
+            with st.form(f"h_edit_ho_{ho_id_val}"):
+                hh1, hh2 = st.columns([1.2, 2.5])
+                nho_amt = hh1.number_input("Handed Over to Owner (₹)", min_value=0, value=int(num(ho_obj.get("handed_over_owner", 0))))
+                nho_notes = hh2.text_input("Notes", value=ho_obj.get("notes", ""))
+                if st.form_submit_button("💾 Save Handover Changes", use_container_width=True):
+                    res = api_call({
+                        "action": "update_handover", "handover_id": ho_id_val,
+                        "handed_over_owner": nho_amt, "notes": nho_notes.strip(), "staff_name": active_staff,
+                    }, refresh_cache=True)
+                    if res.get("ok"):
+                        st.success("Handover updated!")
+                        st.rerun()
+            chk_ho = st.checkbox(f"Confirm Delete {ho_id_val}", key="chk_del_ho")
+            if st.button("🗑️ Delete Handover", disabled=not chk_ho):
+                res = api_call({"action": "delete_row", "sheet_name": "IP_Handover", "ref_id": ho_id_val}, refresh_cache=True)
+                if res.get("ok"):
+                    st.success("Handover deleted!")
+                    st.rerun()
 
     with h_tab4:
         t1, t2 = st.columns(2)
         with t1:
+            st.markdown("**Rooms Master (Edit Room Rate / Status)**")
             if rooms:
                 st.dataframe(pd.DataFrame(rooms), use_container_width=True, hide_index=True)
+                rm_opts_e = [f"{get_room_no(r)} | {clean_category(r.get('category'))} (₹{r.get('daily_rate')}/day | {r.get('status')})" for r in rooms]
+                sel_rm_e = st.selectbox("Select Room to Edit", rm_opts_e, key="edit_rm_sel")
+                rno_e = sel_rm_e.split("|")[0].strip()
+                rm_e_obj = next(r for r in rooms if get_room_no(r) == rno_e)
+                with st.form(f"edit_room_master_{rno_e}"):
+                    rc1, rc2, rc3 = st.columns(3)
+                    nrm_cat = rc1.text_input("Category", value=clean_category(rm_e_obj.get("category", "")))
+                    nrm_rt = rc2.number_input("Daily Rate (₹)", min_value=0, value=int(num(rm_e_obj.get("daily_rate", 0))), step=500)
+                    nrm_st = rc3.selectbox("Status", ["Vacant", "Occupied"], index=0 if str(rm_e_obj.get("status", "Vacant")).strip() != "Occupied" else 1)
+                    if st.form_submit_button("💾 Save Room Settings", use_container_width=True):
+                        res = api_call({
+                            "action": "update_room", "room_no": rno_e,
+                            "category": nrm_cat.strip(), "daily_rate": nrm_rt, "status": nrm_st,
+                        }, refresh_cache=True)
+                        if res.get("ok"):
+                            st.success(f"Room {rno_e} updated!")
+                            st.rerun()
         with t2:
+            st.markdown("**Service Tariffs (Edit Standard Rates)**")
             if rates:
                 st.dataframe(pd.DataFrame(rates), use_container_width=True, hide_index=True)
+                rt_opts_e = [f"{r.get('rate_key')} | {r.get('label')} (₹{r.get('amount')})" for r in rates]
+                sel_rt_e = st.selectbox("Select Tariff to Edit", rt_opts_e, key="edit_rt_sel")
+                rkey_e = sel_rt_e.split("|")[0].strip()
+                rt_e_obj = next(r for r in rates if r.get("rate_key") == rkey_e)
+                with st.form(f"edit_rate_cfg_{rkey_e}"):
+                    rtc1, rtc2 = st.columns([2, 1])
+                    nrt_lbl = rtc1.text_input("Label", value=rt_e_obj.get("label", ""))
+                    nrt_amt = rtc2.number_input("Amount (₹)", min_value=0, value=int(num(rt_e_obj.get("amount", 0))), step=50)
+                    if st.form_submit_button("💾 Save Tariff Rate", use_container_width=True):
+                        res = api_call({
+                            "action": "update_rate", "rate_key": rkey_e, "label": nrt_lbl.strip(), "amount": nrt_amt,
+                        }, refresh_cache=True)
+                        if res.get("ok"):
+                            st.success(f"{rkey_e} rate updated!")
+                            st.rerun()
