@@ -47,7 +47,6 @@ DEFAULT_STAFF_PINS = {
 }
 DOCTOR_LIST = ["Dr K.V.Ram Kumar", "Duty Doctor", "Referral Doctor"]
 
-# Standard date-wise matrix rows matching hospital printed Final Bill
 MATRIX_ROWS = [
     ("REG_FEE", "REGISTRATION CHARGES"),
     ("ROOM", "ROOM CHARGES"),
@@ -82,6 +81,13 @@ def fmt_ddmmyyyy(d_val) -> str:
     return s
 
 
+def parse_ddmmyyyy(s: str):
+    try:
+        return datetime.strptime(str(s or "").strip()[:10], "%d-%m-%Y").date()
+    except Exception:
+        return None
+
+
 def fmt_short_dot(d_str: str) -> str:
     d = parse_ddmmyyyy(d_str)
     if d:
@@ -96,13 +102,6 @@ def fmt_ordinal_date(d_str: str) -> str:
     day = d.day
     suf = "TH" if 11 <= day <= 13 else {1: "ST", 2: "ND", 3: "RD"}.get(day % 10, "TH")
     return f"{day:02d}{suf} {d.strftime('%b %y').upper()}"
-
-
-def parse_ddmmyyyy(s: str):
-    try:
-        return datetime.strptime(str(s or "").strip()[:10], "%d-%m-%Y").date()
-    except Exception:
-        return None
 
 
 def is_within_1_month(date_str: str) -> bool:
@@ -297,12 +296,6 @@ def format_room_display(pt_obj: dict, base_room_rate: float = 0.0) -> str:
     return f"{unit_id} (A/C)" if is_patient_ac(pt_obj, base_room_rate) else unit_id
 
 
-def fmt_days(days_val: float) -> str:
-    if abs(days_val - round(days_val)) < 1e-6:
-        return f"{int(round(days_val))} Day(s)"
-    return f"{days_val:g} Day(s)"
-
-
 def make_ip_entry_id(ip_no: str, all_entries: list, offset: int = 0) -> str:
     clean_ip = str(ip_no or "").strip()
     max_seq = 0
@@ -317,11 +310,11 @@ def make_ip_entry_id(ip_no: str, all_entries: list, offset: int = 0) -> str:
     return f"{clean_ip}-{max_seq + 1 + offset:02d}"
 
 
-def is_date_locked(dt_str: str, staff: str) -> bool:
+def is_date_locked(dt_str: str, staff: str, handovers_list: list) -> bool:
     if staff == "Dr K.V.Ram Kumar":
         return False
     d_clean = str(dt_str or "").strip()
-    return any(str(h.get("date", "")).strip() == d_clean for h in handovers)
+    return any(str(h.get("date", "")).strip() == d_clean for h in handovers_list)
 
 
 def calc_stay_days(admit_ddmmyyyy: str, dis_ddmmyyyy: str) -> float:
@@ -372,7 +365,6 @@ def get_patient_entries(ip_no: str, pt_obj: dict, all_entries: list) -> list:
     for x in all_entries:
         if str(x.get("ip_no", "")).strip() != str(ip_no).strip():
             continue
-        # Ignore any soft-deleted rows if still present in sheet
         if str(x.get("entry_type", "")).strip().upper() == "DELETED":
             continue
         if pt_nm_low and str(x.get("patient_name", "")).strip() and str(x.get("patient_name", "")).strip().lower() != pt_nm_low:
@@ -384,9 +376,6 @@ def get_patient_entries(ip_no: str, pt_obj: dict, all_entries: list) -> list:
     return out
 
 
-# ==============================================================================
-# DATE-WISE MATRIX & FINANCIAL ENGINE (MATCHING PRINTED FINAL BILL & BREAKUP)
-# ==============================================================================
 def build_datewise_matrix(
     pt_obj: dict,
     tx_list: list,
@@ -408,14 +397,12 @@ def build_datewise_matrix(
     if not date_cols:
         date_cols = [admit_s or today_ddmmyyyy()]
 
-    # Room / Shift segments (handles AC <-> Non-AC or General <-> Single Room shifts!)
     shift_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() == "Room Shift"]
     room_by_date = {dt: 0.0 for dt in date_cols}
 
+    billable_count = max(1, int(round(s_days))) if s_days >= 1 else 1
     if shift_entries:
-        # Sort room shifts chronologically and apply active daily rate per date
         sorted_shifts = sorted(shift_entries, key=lambda x: parse_ddmmyyyy(x.get("date", "")) or datetime.min.date())
-        # Initial rate from admission snapshot
         cur_rt = d_rate
         shift_map = {}
         for sh in sorted_shifts:
@@ -423,20 +410,16 @@ def build_datewise_matrix(
             srt = num(sh.get("rate", 0)) or num(sh.get("amount", 0))
             if sdt and srt > 0:
                 shift_map[sdt] = srt
-        # Bill days: if stay_days is e.g. 4 for 07..11 (5 calendar columns), bill the stay_days or active dates
-        billable_count = max(1, int(round(s_days))) if s_days >= 1 else 1
         for idx, dt in enumerate(date_cols):
             if dt in shift_map:
                 cur_rt = shift_map[dt]
             if idx < billable_count:
                 room_by_date[dt] = cur_rt if s_days >= 1 else round(cur_rt * s_days)
     else:
-        billable_count = max(1, int(round(s_days))) if s_days >= 1 else 1
         for idx, dt in enumerate(date_cols):
             if idx < billable_count:
                 room_by_date[dt] = d_rate if s_days >= 1 else round(d_rate * s_days)
 
-    # Also add any explicit "Half Day Room" entries on their specific date
     for x in tx_list:
         if str(x.get("entry_type", "")).strip() == "Half Day Room":
             dt = str(x.get("date", "")).strip()
@@ -445,23 +428,18 @@ def build_datewise_matrix(
                 room_by_date[dt] = 0.0
             room_by_date[dt] += num(x.get("amount", 0))
 
-    # Map every charge into matrix row keys by date
     matrix = {rk: {dt: 0.0 for dt in date_cols} for rk, _ in MATRIX_ROWS}
 
-    # Registration Fee on Admit Date
     reg_v = num(pt_obj.get("reg_fee", 0))
     if reg_v > 0:
         matrix["REG_FEE"][date_cols[0]] = reg_v
 
-    # Room Charges per day
     for dt, val in room_by_date.items():
         matrix["ROOM"][dt] = val
 
-    # Default daily doctor/nursing package if configured in Rates_Config, else 0 unless entered
     dr_ram_daily = num(rate_map.get("DR_RAM_DAILY", 0))
     duty_dr_daily = num(rate_map.get("DUTY_DR_DAILY", 0))
     nursing_daily = num(rate_map.get("NURSING_DAILY", 0))
-    billable_count = max(1, int(round(s_days))) if s_days >= 1 else 1
     for idx, dt in enumerate(date_cols):
         if idx < billable_count:
             if dr_ram_daily > 0:
@@ -521,10 +499,8 @@ def build_datewise_matrix(
         elif "ram" in et_low or "doctor" in et_low:
             matrix["DR_RAM"][dt] += amt
         else:
-            # Nursing / Extra or general hospital charges
             matrix["NURSING"][dt] += amt
 
-    # Keep only rows that have non-zero total (plus standard core rows)
     core_keys = {"REG_FEE", "ROOM", "DR_RAM", "DUTY_DR", "NURSING", "RBS", "ECG"}
     active_rows = []
     for rk, rlabel in MATRIX_ROWS:
@@ -535,7 +511,6 @@ def build_datewise_matrix(
     col_totals = {dt: sum(r[2][dt] for r in active_rows) for dt in date_cols}
     hosp_total = sum(r[3] for r in active_rows)
 
-    # Advances & Payments
     reg_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() == "Reg Fee"]
     reg_paid = sum(num(x.get("cash")) + num(x.get("phonepe")) for x in reg_entries) if reg_entries else reg_v
 
@@ -582,9 +557,6 @@ def build_datewise_matrix(
     }
 
 
-# ==============================================================================
-# PRINTABLE HTML TEMPLATES (FINAL BILL + BREAK UP BILL + ADVANCE RECEIPT)
-# ==============================================================================
 def build_advance_receipt_html(adv_data: dict) -> str:
     tot_v = int(round(num(adv_data.get("total", 0))))
     return f"""
@@ -611,7 +583,6 @@ def build_final_bill_html(
 ) -> str:
     room_disp = format_room_display(pt_obj, base_room_rate)
     date_cols = mx["date_cols"]
-    # Pad at least 5 columns like printed sheet for visual balance
     display_cols = list(date_cols)
     while len(display_cols) < 5:
         display_cols.append("")
@@ -877,9 +848,6 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
     components.html(html, height=660, scrolling=True)
 
 
-# ==============================================================================
-# EXCEL (.XLSX) & MS WORD (.DOCX) FILE GENERATORS FOR LOCAL PATIENT FOLDERS
-# ==============================================================================
 def generate_final_bill_excel(
     pt_obj: dict,
     mx: dict,
@@ -903,19 +871,16 @@ def generate_final_bill_excel(
     date_cols = list(mx["date_cols"])
     while len(date_cols) < 5:
         date_cols.append("")
-    last_col_idx = len(date_cols) + 2  # Col 1 = Label, Cols 2..N+1 = Dates, Col N+2 = TOTAL
+    last_col_idx = len(date_cols) + 2
 
-    # Row 1: Hospital Name
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last_col_idx)
     ws.cell(1, 1, HOSPITAL_NAME).font = f_title
     ws.cell(1, 1).alignment = Alignment(horizontal="center", vertical="center")
 
-    # Row 2: FINAL BILL
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last_col_idx)
     ws.cell(2, 1, "FINAL BILL").font = f_sub
     ws.cell(2, 1).alignment = Alignment(horizontal="center", vertical="center")
 
-    # Row 3 & 4: Patient Metadata
     ws.cell(3, 1, f"NAME: {str(pt_obj.get('patient_name', '')).upper()}").font = f_bold
     ws.cell(3, 3, f"AGE/SEX: {str(pt_obj.get('age_sex', '')).upper()}").font = f_bold
     ws.cell(3, last_col_idx - 1, f"IPNO: {pt_obj.get('ip_no', '')}").font = f_bold
@@ -924,7 +889,6 @@ def generate_final_bill_excel(
     ws.cell(4, 3, f"ROOM NO: {pt_obj.get('unit_id', '')}").font = f_bold
     ws.cell(4, last_col_idx - 1, f"DATE OF DISCHARGE: {fmt_ordinal_date(dis_d)}").font = f_bold
 
-    # Row 6: Table Header
     r_idx = 6
     ws.cell(r_idx, 1, "DATE").font = f_bold
     ws.cell(r_idx, 1).fill = hdr_fill
@@ -940,7 +904,6 @@ def generate_final_bill_excel(
     for col_i in range(1, last_col_idx + 1):
         ws.cell(r_idx, col_i).border = border_all
 
-    # Matrix Rows
     for _, rlabel, dmap, rsum in mx["active_rows"]:
         r_idx += 1
         ws.cell(r_idx, 1, rlabel).font = f_bold
@@ -957,7 +920,6 @@ def generate_final_bill_excel(
         for col_i in range(1, last_col_idx + 1):
             ws.cell(r_idx, col_i).border = border_all
 
-    # Column Totals Row
     r_idx += 1
     ws.cell(r_idx, 1, "TOTAL").font = f_bold
     ws.cell(r_idx, 1).fill = tot_fill
@@ -1049,7 +1011,6 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     section.left_margin = Inches(0.75)
     section.right_margin = Inches(0.75)
 
-    # Header
     p_hdr = doc.add_paragraph()
     p_hdr.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r_h = p_hdr.add_run(HOSPITAL_NAME + "\n")
@@ -1058,24 +1019,18 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     r_h.font.color.rgb = RGBColor(11, 61, 145)
     r_sub = p_hdr.add_run(f"{HOSPITAL_ADDRESS}\n{HOSPITAL_CONTACT}")
     r_sub.font.size = Pt(10)
-    # Patient Info
-    p_meta = doc.add_paragraph()
-    p_meta.paragraph_format.space_before = Pt(8)
-    # Patient Info
+
     p_meta = doc.add_paragraph()
     p_meta.paragraph_format.space_before = Pt(8)
     r_m1 = p_meta.add_run(
         f"NAME: {str(pt_obj.get('patient_name', '')).upper()}        "
         f"AGE: {str(pt_obj.get('age_sex', '')).upper()}        "
         f"IP NO: {pt_obj.get('ip_no', '')}\n"
-        f"DOA: {pt_obj.get('admit_date', '')}        "
-        f"DOD: {pt_obj.get('discharge_date', '')}        "
-        f"ROOM: {pt_obj.get('unit_id', '')}"
+        f"DATE: {fmt_ordinal_date(bill_date)}"
     )
     r_m1.bold = True
-    r_m1.font.size = Pt(10.5)
+    r_m1.font.size = Pt(11)
 
-    # Title
     p_t1 = doc.add_paragraph()
     p_t1.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r_t1 = p_t1.add_run("HOSPITAL BREAK UP BILL")
@@ -1107,21 +1062,18 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
         p1.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         p1.add_run(f"{v:,.2f}").bold = True
 
-    # Total row
     r_tot = tbl.rows[len(valid_rows)]
     r_tot.cells[0].paragraphs[0].add_run("TOTAL AMOUNT").bold = True
     pt_r = r_tot.cells[1].paragraphs[0]
     pt_r.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     pt_r.add_run(f"{grand_tot:,.2f}").bold = True
 
-    # Words row
     r_w = tbl.rows[len(valid_rows) + 1]
     merged = r_w.cells[0].merge(r_w.cells[1])
     pw = merged.paragraphs[0]
     pw.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pw.add_run(amount_to_words_inr(grand_tot)).bold = True
 
-    # Doctor Sign
     p_sig = doc.add_paragraph()
     p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p_sig.paragraph_format.space_before = Pt(40)
@@ -1134,7 +1086,6 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     return buf.getvalue()
 
 
-# ---------------- ADAPTIVE DARK / LIGHT CSS ----------------
 st.markdown(
     """
     <style>
@@ -1203,7 +1154,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ---------------- RECEPTION LOGIN GATE ----------------
 staff_pins = get_staff_pins()
 if "locked_staff" not in st.session_state:
     st.markdown("### 🔐 Reception Login")
@@ -1238,7 +1188,6 @@ if not get_script_url():
         st.rerun()
     st.stop()
 
-# ---------------- LOCKED HEADER BAR + NAVIGATION ----------------
 top1, top2, top3, top4 = st.columns([2.2, 1.8, 1, 1])
 with top1:
     st.text_input("🔒 Logged-in Reception", value=active_staff, disabled=True)
@@ -1286,11 +1235,7 @@ room_rate_map = {get_room_no(r): num(r.get("daily_rate", 0)) for r in rooms}
 admitted_pts = [p for p in patients if str(p.get("status", "")).strip() == "Admitted"]
 cur_page = st.session_state["nav_page"]
 
-# ==============================================================================
-# PAGE 1: HOME — IP SEARCH BAR + LIVE PATIENT BALANCE + ROOMS + NEW ADMISSION
-# ==============================================================================
 if cur_page == "🏠 Home":
-    # --- LIVE IP SEARCH BAR ON HOME SCREEN ---
     st.subheader("🔍 Search Patient by IP Number / Name (Live Status & Balance)")
     s_col1, s_col2 = st.columns([2.2, 3.8])
     ip_search_q = s_col1.text_input(
@@ -1501,9 +1446,6 @@ if cur_page == "🏠 Home":
         """
         render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64)
 
-# ==============================================================================
-# PAGE 2: DAILY CHARGES, AUTO-BALANCE & ROOM / AC SHIFTING
-# ==============================================================================
 elif cur_page == "💉 Daily Charges & Room Shift":
     render_back_bar("💉 Daily Charges, Advance & Room / AC Shift")
     if not admitted_pts:
@@ -1517,7 +1459,6 @@ elif cur_page == "💉 Daily Charges & Room Shift":
             sel_ip = sel_pt_lbl.split("—")[0].strip()
             cur_pt = next(p for p in admitted_pts if p["ip_no"] == sel_ip)
 
-            # --- ROOM / AC SHIFTING PANEL (General <-> Single Room / AC <-> Non-AC) ---
             with st.expander("🔄 Room / AC Shift (Change Room or AC / Non-AC Mid-Stay)", expanded=False):
                 st.caption(
                     f"Current Room: **{cur_pt.get('unit_id')}** ({cur_pt.get('room_category')}) | "
@@ -1544,7 +1485,6 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     final_sh_rate = zint(sh_rate_in) or calc_sh_rate
                     sh_cat = f"{clean_category(new_rm_obj.get('category'))}{' (A/C)' if sh_ac else ''}"
                     sh_eid = make_ip_entry_id(cur_pt["ip_no"], entries, 0)
-                    # 1. Log Room Shift entry so Final Bill calculates exact day-by-day tariff automatically
                     res_e = api_call({
                         "action": "add_entry",
                         "entry_id": sh_eid,
@@ -1563,7 +1503,6 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         "phonepe": 0,
                         "staff_name": active_staff,
                     })
-                    # 2. Update Patient active room & snapshot rate (Apps Script also frees old bed if unit_id changed)
                     res_p = api_call({
                         "action": "update_patient",
                         "ip_no": cur_pt["ip_no"],
@@ -1589,20 +1528,9 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         st.error(res_p.get("error") or res_e.get("error"))
 
             charge_options = [
-                "Medicine",
-                "Oxygen",
-                "Nebulization",
-                "Blood Transfusion",
-                "ECG",
-                "OT Charge",
-                "RBS",
-                "Lab / Scan",
-                "Referral Dr",
-                "Duty Doctor",
-                "Dr. Ram Kumar MD",
-                "Half Day Room",
-                "Nursing / Extra",
-                "Advance",
+                "Medicine", "Oxygen", "Nebulization", "Blood Transfusion", "ECG",
+                "OT Charge", "RBS", "Lab / Scan", "Referral Dr", "Duty Doctor",
+                "Dr. Ram Kumar MD", "Half Day Room", "Nursing / Extra", "Advance",
             ]
 
             st.markdown("#### Select Charges / Tests")
@@ -1615,7 +1543,6 @@ elif cur_page == "💉 Daily Charges & Room Shift":
             entry_fk = st.session_state.get("entry_form_seq", 0)
             e_dt = st.date_input("Entry Date", value=now_ist().date(), format="DD-MM-YYYY", key=f"edt_{entry_fk}")
 
-            # Live auto-calculating rows outside st.form so Balance updates immediately as you type!
             per_charge_rows = []
             total_cash_auto = 0
             total_pp_auto = 0
@@ -1643,7 +1570,6 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         tot_v = zint(c_tot_s)
                         adv_v = zint(c_cash_s) + zint(c_pp_s)
                         bal_v = max(0, tot_v - adv_v)
-                        # Automatic Balance box!
                         r4.text_input("Balance (Auto ₹)", value=str(bal_v), disabled=True, key=f"bal_{entry_fk}_{chg}")
                         c_note = r5.text_input("Details / Notes", value="", placeholder=f"Enter {chg} details", key=f"n_{entry_fk}_{chg}")
                         total_cash_auto += zint(c_cash_s)
@@ -1715,7 +1641,6 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     else:
                         st.error(f"Saved {saved_count}/{len(per_charge_rows)}. Error: {last_err}")
 
-            # Automatic Advance Receipt Print Box
             if st.session_state.get("p2_adv_slip", {}).get("ip_no") == sel_ip:
                 p2_s = st.session_state["p2_adv_slip"]
                 render_print_html(f"Advance Receipt — {p2_s['ip_no']}", build_advance_receipt_html(p2_s), logo_b64)
@@ -1779,9 +1704,6 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                 else:
                     st.caption("No entries yet for this patient.")
 
-# ==============================================================================
-# PAGE 3: FINAL BILL (EXCEL DOWNLOAD) & HOSPITAL BREAK-UP BILL (WORD .DOCX)
-# ==============================================================================
 elif cur_page == "🧾 Final Bill & Break-Up Bill":
     render_back_bar("🧾 Final Bill (Excel) & Hospital Break-Up Bill (Word)")
 
@@ -1830,7 +1752,6 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 rate_map=rate_map,
             )
 
-            # --- TAB 1: FINAL BILL (PRINT + EXCEL .XLSX DOWNLOAD) ---
             with b_tab1:
                 disc_in = st.text_input("Doctor Discount on Hospital Bill (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="fb_disc")
                 disc_v = zint(disc_in)
@@ -1864,19 +1785,16 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 )
                 render_print_html(f"Final Bill — {b_ip}", fb_html, logo_b64)
 
-            # --- TAB 2: HOSPITAL BREAK UP BILL (AUTO-LINKED + MS WORD .DOCX DOWNLOAD) ---
             with b_tab2:
                 st.caption("Hospital Bill & Consultation Charges are automatically linked from the Final Bill above. You can edit or add custom test rows below.")
                 bu_date = st.date_input("Break-Up Bill Date", value=dis_dt_in, format="DD-MM-YYYY", key="bu_dt")
                 bu_date_str = fmt_ddmmyyyy(bu_date)
 
-                # Pre-populate auto-linked rows
                 default_bu_rows = [
                     ("HOSPITAL BILL AND CONSULTATION CHARGES", int(round(hosp_net))),
                     ("MEDICINES BILL", int(round(mx["med_total"]))),
                     ("LAB INVESTIGATIONS", int(round(mx["lab_total"]))),
                 ]
-                # Add specific lab/scan descriptions if entered
                 for l_desc, l_amt in mx["lab_items_detail"]:
                     if l_desc.upper() != "LAB INVESTIGATIONS":
                         default_bu_rows.append((l_desc.upper(), int(round(l_amt))))
@@ -1916,7 +1834,6 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 bu_html = build_breakup_bill_html(b_pt, bu_date_str, edited_bu_items)
                 render_print_html(f"Hospital Break Up Bill — {b_ip}", bu_html, logo_b64)
 
-            # --- TAB 3: CLEAN DISCHARGE (NO DIAGNOSIS / DISCHARGE SUMMARY) ---
             with b_tab3:
                 if str(b_pt.get("status", "")).strip() != "Admitted":
                     st.success(f"Patient **{b_ip}** is already Discharged on {b_pt.get('discharge_date')}.")
@@ -1962,9 +1879,6 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                         else:
                             st.error(res.get("error"))
 
-# ==============================================================================
-# PAGE 4: EXPENDITURE & OWNER HANDOVER
-# ==============================================================================
 elif cur_page == "💸 Expenditure & Handover":
     render_back_bar("💸 Expenditure & Owner Handover")
     ho_dt = st.date_input("Select Date", value=now_ist().date(), format="DD-MM-YYYY", key="ho_dt")
@@ -2042,23 +1956,20 @@ elif cur_page == "💸 Expenditure & Handover":
         "pending": 0, "notes": "",
     }
     wa_text = "\n".join([
-                "*Lakshmi Gayatri Hospital – IP & OT Handover*",
-                f"Date: {ho_info['date']} | Staff: {ho_info['staff']}",
-                "---------------------------------",
-                f"Cash Collected: ₹{ho_info['cash_in']:,}",
-                f"PhonePe Collected: ₹{ho_info['phonepe_in']:,}",
-                f"Cash Expenditure: ₹{ho_info['cash_exp']:,}",
-                f"Net Cash Expected: ₹{ho_info['expected_cash']:,}",
-                f"Handed Over to Owner: ₹{ho_info['handed']:,}",
-                f"Pending Cash: ₹{ho_info['pending']:,}",
-                f"Notes: {ho_info['notes'] or '-'}",
-            ])
+        "*Lakshmi Gayatri Hospital — IP & OT Handover*",
+        f"Date: {ho_info['date']} | Staff: {ho_info['staff']}",
+        "-----------------------------",
+        f"Cash Collected: ₹{ho_info['cash_in']:,}",
+        f"PhonePe Collected: ₹{ho_info['phonepe_in']:,}",
+        f"Cash Expenditure: ₹{ho_info['cash_exp']:,}",
+        f"Net Cash Expected: ₹{ho_info['expected_cash']:,}",
+        f"Handed Over to Owner: ₹{ho_info['handed']:,}",
+        f"Pending Cash: ₹{ho_info['pending']:,}",
+        f"Notes: {ho_info['notes'] or '-'}",
+    ])
     wa_url = f"https://wa.me/{OWNER_WHATSAPP}?text={quote(wa_text)}"
     st.markdown(f'<a class="wa-btn" href="{wa_url}" target="_blank">📲 Send Handover Report on WhatsApp</a>', unsafe_allow_html=True)
 
-# ==============================================================================
-# PAGE 5: 1-MONTH HISTORY & EDIT / CLEAN DELETE
-# ==============================================================================
 elif cur_page == "📂 1-Month History & Edit":
     render_back_bar("📂 1-Month History & Edit / Clean Delete")
 
@@ -2073,7 +1984,6 @@ elif cur_page == "📂 1-Month History & Edit":
         p_1m = [p for p in patients if is_within_1_month(p.get("admit_date", ""))]
         st.caption(f"Showing {len(p_1m)} patient records from the last 30 days")
         if p_1m:
-            # Clean columns without diagnosis/discharge_summary clutter
             clean_p_cols = ["ip_no", "admit_date", "patient_name", "age_sex", "phone", "doctor_name", "unit_id", "room_category", "daily_rate_snapshot", "reg_fee", "advance_paid", "status", "discharge_date"]
             df_p = pd.DataFrame(p_1m)
             avail_p_cols = [c for c in clean_p_cols if c in df_p.columns]
@@ -2110,7 +2020,7 @@ elif cur_page == "📂 1-Month History & Edit":
                         n_adv = ef2.text_input("Advance Paid (₹)", value=str(int(num(hobj.get("advance_paid", 0)))))
 
                         if st.form_submit_button("💾 Save Patient Changes", use_container_width=True):
-                            if is_date_locked(hobj.get("admit_date", ""), active_staff):
+                            if is_date_locked(hobj.get("admit_date", ""), active_staff, handovers):
                                 st.error("🔒 Handover completed for this date. Only Dr K.V.Ram Kumar can edit.")
                             else:
                                 res = api_call({
@@ -2161,7 +2071,7 @@ elif cur_page == "📂 1-Month History & Edit":
                     np = u3.text_input("PhonePe (₹)", value=str(int(num(eobj.get("phonepe", 0)))))
                     nd = u4.text_input("Details / Notes", value=eobj.get("description", ""))
                     if st.form_submit_button("💾 Save Entry Changes", use_container_width=True):
-                        if is_date_locked(eobj.get("date", ""), active_staff):
+                        if is_date_locked(eobj.get("date", ""), active_staff, handovers):
                             st.error("🔒 Handover completed for this date. Only Dr K.V.Ram Kumar can edit.")
                         else:
                             upd_amt = zint(namt)
