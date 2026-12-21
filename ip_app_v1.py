@@ -1052,15 +1052,12 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     # Header
     p_hdr = doc.add_paragraph()
     p_hdr.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_h = p_hdr.add_run(HOSPITAL_NAME + "
-")
+    r_h = p_hdr.add_run(HOSPITAL_NAME + "\n")
     r_h.bold = True
     r_h.font.size = Pt(18)
     r_h.font.color.rgb = RGBColor(11, 61, 145)
-    r_sub = p_hdr.add_run(f"{HOSPITAL_ADDRESS}
-{HOSPITAL_CONTACT}")
+    r_sub = p_hdr.add_run(f"{HOSPITAL_ADDRESS}\n{HOSPITAL_CONTACT}")
     r_sub.font.size = Pt(10)
-
     # Patient Info
     p_meta = doc.add_paragraph()
     p_meta.paragraph_format.space_before = Pt(8)
