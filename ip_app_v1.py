@@ -1061,15 +1061,19 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     # Patient Info
     p_meta = doc.add_paragraph()
     p_meta.paragraph_format.space_before = Pt(8)
+    # Patient Info
+    p_meta = doc.add_paragraph()
+    p_meta.paragraph_format.space_before = Pt(8)
     r_m1 = p_meta.add_run(
         f"NAME: {str(pt_obj.get('patient_name', '')).upper()}        "
         f"AGE: {str(pt_obj.get('age_sex', '')).upper()}        "
-        f"IP NO: {pt_obj.get('ip_no', '')}
-"
-        f"DATE: {fmt_ordinal_date(bill_date)}"
+        f"IP NO: {pt_obj.get('ip_no', '')}\n"
+        f"DOA: {pt_obj.get('admit_date', '')}        "
+        f"DOD: {pt_obj.get('discharge_date', '')}        "
+        f"ROOM: {pt_obj.get('unit_id', '')}"
     )
     r_m1.bold = True
-    r_m1.font.size = Pt(11)
+    r_m1.font.size = Pt(10.5)
 
     # Title
     p_t1 = doc.add_paragraph()
