@@ -63,27 +63,30 @@ MATRIX_ROWS = [
     ("OTHERS", "OTHER CHARGES"),
 ]
 
-# Standard Hospital Room Tariff Master (Default fallback & 1-click Google Sheet sync)
+# Updated Hospital Room Tariff Master per user instructions:
+# General Ward: 1500 (Dr 800, Duty 400, Nursing 300 => 3000)
+# Single Room: 3000 (AC +500 on req; Dr 1000, Duty 600, Nursing 400 => 5000)
+# Deluxe Room: 4500 (AC; Dr 1000, Duty 600, Nursing 400 => 6500)
 DEFAULT_ROOM_TARIFFS = [
-    {"room_no": "101", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1000, "status": "Vacant", "current_ip_no": "", "notes": "General Ward"},
-    {"room_no": "102", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1000, "status": "Vacant", "current_ip_no": "", "notes": "General Ward"},
-    {"room_no": "103", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1000, "status": "Vacant", "current_ip_no": "", "notes": "General Ward"},
-    {"room_no": "201", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 2500, "status": "Vacant", "current_ip_no": "", "notes": "Single Room (A/C +₹500 on req)"},
-    {"room_no": "202", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 2500, "status": "Vacant", "current_ip_no": "", "notes": "Single Room (A/C +₹500 on req)"},
-    {"room_no": "203", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 2500, "status": "Vacant", "current_ip_no": "", "notes": "Single Room (A/C +₹500 on req)"},
-    {"room_no": "204", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 2500, "status": "Vacant", "current_ip_no": "", "notes": "Single Room (A/C +₹500 on req)"},
-    {"room_no": "301", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 2500, "status": "Vacant", "current_ip_no": "", "notes": "Single Room (A/C +₹500 on req)"},
-    {"room_no": "302", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 2500, "status": "Vacant", "current_ip_no": "", "notes": "Single Room (A/C +₹500 on req)"},
-    {"room_no": "303", "floor": "3rd Floor", "category": "Deluxe Room (A/C)", "daily_rate": 4500, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe A/C Room"},
-    {"room_no": "304", "floor": "3rd Floor", "category": "Deluxe Room (A/C)", "daily_rate": 4500, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe A/C Room"},
-    {"room_no": "OT", "floor": "OT Block", "category": "Operation Theatre", "daily_rate": 0, "status": "Vacant", "current_ip_no": "", "notes": "OT / Procedure Block"},
+    {"room_no": "101", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
+    {"room_no": "102", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
+    {"room_no": "103", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
+    {"room_no": "201", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "202", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "203", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "204", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "301", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "302", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "303", "floor": "3rd Floor", "category": "Deluxe Room (A/C)", "daily_rate": 4500, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe A/C Room (Total 6500)"},
+    {"room_no": "304", "floor": "3rd Floor", "category": "Deluxe Room (A/C)", "daily_rate": 4500, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe A/C Room (Total 6500)"},
+    {"room_no": "OT", "floor": "OT Block", "category": "Operation Theatre", "daily_rate": 0, "dr_rate": 0, "duty_rate": 0, "nursing_rate": 0, "status": "Vacant", "current_ip_no": "", "notes": "OT / Procedure Block"},
 ]
 
-# Common daily charges applied automatically to all patients
+# Common daily charges applied automatically (updated per user instructions)
 DEFAULT_COMMON_RATES = [
     {"rate_key": "REG_FEE", "label": "Registration Charges", "amount": 0},
-    {"rate_key": "DR_RAM_DAILY", "label": "Dr. Ram Kumar MD (Daily Consultation)", "amount": 500},
-    {"rate_key": "DUTY_DR_DAILY", "label": "Duty Doctor Charges (Daily)", "amount": 300},
+    {"rate_key": "DR_RAM_DAILY", "label": "Dr. Ram Kumar MD (Daily Consultation)", "amount": 800},
+    {"rate_key": "DUTY_DR_DAILY", "label": "Duty Doctor Charges (Daily)", "amount": 400},
     {"rate_key": "NURSING_DAILY", "label": "Nursing Charges (Daily)", "amount": 300},
     {"rate_key": "AC_ADDON", "label": "Single Room A/C Add-on (Per Day)", "amount": 500},
 ]
@@ -193,7 +196,7 @@ def get_logo_b64() -> str:
 @st.cache_resource
 def get_http_session() -> requests.Session:
     s = requests.Session()
-    adapter = requests.adapters.HTTPAdapter(pool_connections=15, pool_maxsize=15, max_retries=2)
+    adapter = requests.adapters.HTTPAdapter(pool_connections=20, pool_maxsize=20, max_retries=2)
     s.mount("https://", adapter)
     return s
 
@@ -228,7 +231,7 @@ def api_call(payload: dict, refresh_cache: bool = False):
         payload = dict(payload)
         payload["return_all"] = True
     try:
-        r = get_http_session().post(url, json=payload, timeout=18)
+        r = get_http_session().post(url, json=payload, timeout=12)
         res = r.json()
         if res.get("ok") and "data" in res:
             st.session_state["ip_data"] = res["data"]
@@ -240,7 +243,7 @@ def api_call(payload: dict, refresh_cache: bool = False):
 
 def load_data(force: bool = False):
     last = st.session_state.get("ip_last_sync")
-    stale = last is None or (now_ist() - last).total_seconds() > 120
+    stale = last is None or (now_ist() - last).total_seconds() > 300
     if force or "ip_data" not in st.session_state or stale:
         res = api_call({"action": "get_all"})
         if res.get("ok"):
@@ -402,6 +405,29 @@ def get_patient_entries(ip_no: str, pt_obj: dict, all_entries: list) -> list:
     return out
 
 
+def get_room_daily_breakdown(pt_obj: dict, room_map: dict, rate_map: dict) -> tuple[float, float, float, float]:
+    """Returns (room_rate, dr_ram_daily, duty_dr_daily, nursing_daily) tailored to room category."""
+    unit_id = str(pt_obj.get("unit_id", "")).strip()
+    rm = room_map.get(unit_id, {})
+    cat_low = str(rm.get("category") or pt_obj.get("room_category") or "").lower()
+    snap_rt = num(pt_obj.get("daily_rate_snapshot", 0))
+    rm_rt = snap_rt if snap_rt > 0 else num(rm.get("daily_rate", 1500))
+
+    if "deluxe" in cat_low:
+        dr_d = num(rate_map.get("DR_RAM_DAILY", 1000)) or 1000.0
+        duty_d = num(rate_map.get("DUTY_DR_DAILY", 600)) or 600.0
+        nurs_d = num(rate_map.get("NURSING_DAILY", 400)) or 400.0
+    elif "single" in cat_low:
+        dr_d = num(rate_map.get("DR_RAM_DAILY", 1000)) or 1000.0
+        duty_d = num(rate_map.get("DUTY_DR_DAILY", 600)) or 600.0
+        nurs_d = num(rate_map.get("NURSING_DAILY", 400)) or 400.0
+    else:
+        dr_d = num(rate_map.get("DR_RAM_DAILY", 800)) or 800.0
+        duty_d = num(rate_map.get("DUTY_DR_DAILY", 400)) or 400.0
+        nurs_d = num(rate_map.get("NURSING_DAILY", 300)) or 300.0
+    return rm_rt, dr_d, duty_d, nurs_d
+
+
 # ==============================================================================
 # DATE-WISE MATRIX & FINANCIAL ENGINE
 # ==============================================================================
@@ -412,6 +438,7 @@ def build_datewise_matrix(
     s_days: float,
     d_rate: float,
     rate_map: dict,
+    room_map: dict | None = None,
     extra_paid_now: float = 0.0,
 ) -> dict:
     admit_s = str(pt_obj.get("admit_date", "")).strip()
@@ -466,9 +493,7 @@ def build_datewise_matrix(
     for dt, val in room_by_date.items():
         matrix["ROOM"][dt] = val
 
-    dr_ram_daily = num(rate_map.get("DR_RAM_DAILY", 0))
-    duty_dr_daily = num(rate_map.get("DUTY_DR_DAILY", 0))
-    nursing_daily = num(rate_map.get("NURSING_DAILY", 0))
+    _, dr_ram_daily, duty_dr_daily, nursing_daily = get_room_daily_breakdown(pt_obj, room_map or {}, rate_map)
     for idx, dt in enumerate(date_cols):
         if idx < billable_count:
             if dr_ram_daily > 0:
@@ -590,7 +615,7 @@ def build_datewise_matrix(
 
 
 # ==============================================================================
-# PRINTABLE HTML TEMPLATES
+# PRINTABLE HTML TEMPLATES (ZERO-VALUE ROWS EXCLUDED)
 # ==============================================================================
 def build_advance_receipt_html(adv_data: dict) -> str:
     tot_v = int(round(num(adv_data.get("total", 0))))
@@ -624,10 +649,10 @@ def build_final_bill_html(
 
     th_dates = "".join(f"<th class='c'>{fmt_short_dot(dt) if dt else '&nbsp;'}</th>" for dt in display_cols)
 
+    # Filter out any zero-value rows
+    non_zero_rows = [r for r in mx["active_rows"] if r[3] > 0]
     body_rows = ""
-    for _, rlabel, dmap, rsum in mx["active_rows"]:
-        if rsum <= 0:
-            continue
+    for _, rlabel, dmap, rsum in non_zero_rows:
         tds = ""
         for dt in display_cols:
             if dt and dmap.get(dt, 0) > 0:
@@ -665,17 +690,16 @@ def build_final_bill_html(
     elif bill_mode == "HOSPITAL_ONLY":
         title_badge = "FINAL BILL (HOSPITAL CHARGES ONLY)"
     else:
-        title_badge = "FINAL BILL (COMPLETE SUMMARY)"
+        title_badge = "FINAL BILL (COMPLETE SUMMARY — INSURANCE)"
 
     now_str = now_ist()
 
     if bill_mode == "HOSPITAL_ONLY":
-        words_amt = hosp_net_v
         summary_html = f"""
           <tr>
             <td><strong>HOSPITAL TOTAL AMOUNT</strong></td>
             <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#334155;">
-              {amount_to_words_inr(words_amt)}
+              {amount_to_words_inr(hosp_net_v)}
             </td>
             <td class="r"><strong>{hosp_net_v:,}</strong></td>
           </tr>
@@ -940,7 +964,7 @@ def generate_final_bill_excel(
     ws.cell(1, 1).alignment = Alignment(horizontal="center", vertical="center")
 
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last_col_idx)
-    ws.cell(2, 1, "FINAL BILL (HOSPITAL CHARGES ONLY)" if hospital_only else "FINAL BILL").font = f_sub
+    ws.cell(2, 1, "FINAL BILL (HOSPITAL CHARGES ONLY)" if hospital_only else "FINAL BILL (COMPLETE SUMMARY)").font = f_sub
     ws.cell(2, 1).alignment = Alignment(horizontal="center", vertical="center")
 
     ws.cell(3, 1, f"NAME: {str(pt_obj.get('patient_name', '')).upper()}").font = f_bold
@@ -1321,12 +1345,13 @@ for def_r in DEFAULT_COMMON_RATES:
     if def_r["rate_key"] not in rate_map:
         rate_map[def_r["rate_key"]] = float(def_r["amount"])
 
+room_map = {get_room_no(r): r for r in rooms}
 room_rate_map = {get_room_no(r): num(r.get("daily_rate", 0)) for r in rooms}
 admitted_pts = [p for p in patients if str(p.get("status", "")).strip() == "Admitted"]
 cur_page = st.session_state["nav_page"]
 
 # ==============================================================================
-# PAGE 1: HOME — IP SEARCH + QUICK ADVANCE + ROOMS + NEW ADMISSION
+# PAGE 1: HOME — IP SEARCH (PATIENT SUMMARY + EDIT + ESTIMATE) + QUICK ADVANCE
 # ==============================================================================
 if cur_page == "🏠 Home":
     sr_c1, sr_c2, sr_c3 = st.columns([2.2, 2.6, 1.4])
@@ -1423,10 +1448,19 @@ if cur_page == "🏠 Home":
             picked_ip = sel_s_lbl.split("—")[0].strip()
             picked_pt = next(p for p in matched_pts if str(p.get("ip_no", "")).strip() == picked_ip)
             p_tx = get_patient_entries(picked_ip, picked_pt, entries)
-            dis_ref = picked_pt.get("discharge_date") or today_ddmmyyyy()
-            s_days = calc_stay_days(picked_pt.get("admit_date", ""), dis_ref)
+
+            # Date selector so user can generate bill for ANY previous/current date
+            sd1, sd2, sd3 = st.columns([1.4, 1.3, 1.3])
+            default_ref_d = parse_ddmmyyyy(picked_pt.get("discharge_date", "")) or now_ist().date()
+            ref_dt_in = sd1.date_input("Bill Date (Past / Current)", value=default_ref_d, format="DD-MM-YYYY", key=f"home_bill_dt_{picked_ip}")
+            ref_dt_str = fmt_ddmmyyyy(ref_dt_in)
+            auto_s_days = calc_stay_days(picked_pt.get("admit_date", ""), ref_dt_str)
+            s_days_in = sd2.text_input("Room Days (0.5 half day)", value=str(int(auto_s_days) if auto_s_days.is_integer() else auto_s_days), key=f"home_days_{picked_ip}")
+            est_disc_in = sd3.text_input("Discount (₹)", value=str(int(num(picked_pt.get("discount", 0)))), key=f"home_disc_{picked_ip}")
+
+            s_days = max(0.5, zfloat(s_days_in, 1.0))
             d_rt = num(picked_pt.get("daily_rate_snapshot", 0))
-            mx_live = build_datewise_matrix(picked_pt, p_tx, dis_ref, s_days, d_rt, rate_map)
+            mx_live = build_datewise_matrix(picked_pt, p_tx, ref_dt_str, s_days, d_rt, rate_map, room_map)
 
             m1, m2, m3, m4, m5 = st.columns(5)
             m1.metric("Hospital Total", f"₹{int(round(mx_live['hosp_total'])):,}")
@@ -1435,8 +1469,9 @@ if cur_page == "🏠 Home":
             m4.metric("Total Paid / Advance", f"₹{int(round(mx_live['grand_advance'])):,}")
             m5.metric("Net Balance Due", f"₹{int(round(mx_live['grand_balance'])):,}")
 
-            with st.expander(f"✏️ Quick Edit Patient / Bill Details — {picked_ip} ({picked_pt['patient_name']})", expanded=False):
-                with st.form(f"home_quick_edit_{picked_ip}"):
+            # Patient Summary (Editable & Printable) + Estimate Bill
+            with st.expander(f"📝 Patient Summary (Edit & Print) — {picked_ip} ({picked_pt['patient_name']})", expanded=True):
+                with st.form(f"home_summary_edit_{picked_ip}"):
                     qe1, qe2, qe3, qe4 = st.columns([1.8, 1.0, 1.2, 1.1])
                     qe_name = qe1.text_input("Patient Name", value=picked_pt.get("patient_name", ""))
                     qe_age = qe2.text_input("Age / Sex", value=picked_pt.get("age_sex", ""))
@@ -1446,9 +1481,9 @@ if cur_page == "🏠 Home":
                     qe5, qe6, qe7 = st.columns([2.2, 1.2, 1.2])
                     qe_addr = qe5.text_input("Address", value=picked_pt.get("address", ""))
                     qe_reg = qe6.text_input("Reg Fee (₹)", value=str(int(num(picked_pt.get("reg_fee", 0)))))
-                    qe_disc = qe7.text_input("Discount (₹)", value=str(int(num(picked_pt.get("discount", 0)))))
+                    qe_disc = qe7.text_input("Discount (₹)", value=str(zint(est_disc_in)))
 
-                    if st.form_submit_button("💾 Save Changes & Update Estimate Bill", use_container_width=True):
+                    if st.form_submit_button("💾 Save Changes & Refresh Estimate Bill", use_container_width=True):
                         res = api_call({
                             "action": "update_patient",
                             "ip_no": picked_ip,
@@ -1467,17 +1502,16 @@ if cur_page == "🏠 Home":
                             "staff_name": active_staff,
                         }, refresh_cache=True)
                         if res.get("ok"):
-                            st.success("Updated! Estimate bill refreshed below.")
+                            st.success("Patient summary updated! Estimate bill refreshed below.")
                             st.rerun()
                         else:
                             st.error(res.get("error"))
 
-            with st.expander(f"📄 Estimate Bill Preview & Print — {picked_ip} ({picked_pt['patient_name']})", expanded=True):
                 est_html = build_final_bill_html(
                     pt_obj=picked_pt,
                     mx=mx_live,
-                    dis_d=dis_ref,
-                    disc_a=num(picked_pt.get("discount", 0)),
+                    dis_d=ref_dt_str,
+                    disc_a=zint(est_disc_in),
                     bill_mode="ESTIMATE",
                     base_room_rate=room_rate_map.get(str(picked_pt.get("unit_id", "")).strip(), 0.0),
                     auth_staff=active_staff,
@@ -1552,6 +1586,7 @@ if cur_page == "🏠 Home":
 
         ac_col, c1, c2, c3, c4 = st.columns([1.35, 1.0, 1.2, 1.2, 1.25])
         single_ac_req = ac_col.checkbox("Single Room AC (+₹500)", value=False)
+        # Default Reg Fee is 0 (no forced 200)
         reg_amt = c1.text_input("Reg Fee (₹)", value="", placeholder="0")
         adv_cash = c2.text_input("Advance Cash (₹)", value="", placeholder="0")
         adv_phonepe = c3.text_input("Advance PhonePe (₹)", value="", placeholder="0")
@@ -1581,6 +1616,7 @@ if cur_page == "🏠 Home":
                 ac_selected = bool(is_deluxe or (single_ac_req and is_single))
                 if c_rt == 0 and base_rt > 0:
                     c_rt = base_rt + (500 if (single_ac_req and is_single) else 0)
+                # Strictly 0 if left blank (no default 200)
                 r_fee = zint(reg_amt) if str(reg_amt).strip() else 0
                 a_cash = zint(adv_cash)
                 a_pp = zint(adv_phonepe)
@@ -1608,8 +1644,9 @@ if cur_page == "🏠 Home":
                     "room_category": room_cat_tag,
                     "is_ac": ac_selected,
                     "daily_rate": c_rt,
-                    "reg_cash": r_fee if chosen_reg_mode == "Cash" else 0,
-                    "reg_phonepe": r_fee if chosen_reg_mode == "PhonePe" else 0,
+                    "reg_fee": r_fee,
+                    "reg_cash": r_fee if (r_fee > 0 and chosen_reg_mode == "Cash") else 0,
+                    "reg_phonepe": r_fee if (r_fee > 0 and chosen_reg_mode == "PhonePe") else 0,
                     "adv_cash": a_cash,
                     "adv_phonepe": a_pp,
                     "staff_name": active_staff,
@@ -1653,7 +1690,7 @@ if cur_page == "🏠 Home":
         render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64)
 
 # ==============================================================================
-# PAGE 2: DAILY CHARGES, ROOM SHIFT & INLINE LEDGER EDIT/DELETE
+# PAGE 2: DAILY CHARGES, ROOM SHIFT & INLINE LEDGER EDIT/SAVE/DELETE
 # ==============================================================================
 elif cur_page == "💉 Daily Charges & Room Shift":
     render_back_bar("💉 Daily Charges, Advance & Room / AC Shift")
@@ -1739,6 +1776,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     else:
                         st.error(res_p.get("error") or res_e.get("error"))
 
+            # Removed Duty Doctor, Dr. Ram Kumar MD, Nursing buttons; Added Extra and Others
             charge_options = [
                 "Medicine",
                 "Oxygen",
@@ -1867,7 +1905,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                 p2_s = st.session_state["p2_adv_slip"]
                 render_print_html(f"Advance Receipt — {p2_s['ip_no']}", build_advance_receipt_html(p2_s), logo_b64)
 
-            with st.expander(f"📋 Current Ledger (Tick Checkboxes to Edit / Save / Delete) — {cur_pt['ip_no']} ({cur_pt['patient_name']})", expanded=True):
+            with st.expander(f"📋 Current Ledger (Checkboxes: Edit / Save / Delete) — {cur_pt['ip_no']} ({cur_pt['patient_name']})", expanded=True):
                 pt_entries = get_patient_entries(sel_ip, cur_pt, entries)
                 if pt_entries:
                     led_rows = []
@@ -1970,38 +2008,11 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                             if del_ok:
                                 st.success(f"Deleted {del_ok} selected row(s)!")
                                 st.rerun()
-
-                    adv_led_list = [x for x in pt_entries if str(x.get("entry_type", "")).strip() == "Advance"]
-                    if adv_led_list:
-                        st.markdown("##### 🧾 Print Any Advance Receipt Slip")
-                        adv_slip_opts = ["Select"] + [
-                            f"{x['entry_id']} | {x['date']} | ₹{int(round((num(x.get('cash', 0)) + num(x.get('phonepe', 0))) or num(x.get('amount', 0)))):,}"
-                            for x in reversed(adv_led_list)
-                        ]
-                        sel_adv_p = st.selectbox("Select Advance Entry", adv_slip_opts, index=0, key="p2_adv_print_sel")
-                        if sel_adv_p != "Select":
-                            aeid = sel_adv_p.split("|")[0].strip()
-                            aobj = next(x for x in adv_led_list if x["entry_id"] == aeid)
-                            ac_v = num(aobj.get("cash", 0))
-                            ap_v = num(aobj.get("phonepe", 0))
-                            at_v = (ac_v + ap_v) or num(aobj.get("amount", 0))
-                            slip_obj = {
-                                "entry_id": aeid,
-                                "date": aobj.get("date", ""),
-                                "ip_no": cur_pt["ip_no"],
-                                "unit_id": cur_pt["unit_id"],
-                                "patient_name": cur_pt["patient_name"],
-                                "cash": ac_v if (ac_v + ap_v) > 0 else at_v,
-                                "phonepe": ap_v,
-                                "total": at_v,
-                                "notes": aobj.get("description", "Hospital Advance"),
-                            }
-                            render_print_html(f"Advance Receipt — {aeid}", build_advance_receipt_html(slip_obj), logo_b64)
                 else:
                     st.caption("No entries yet for this patient.")
 
 # ==============================================================================
-# PAGE 3: ESTIMATE, FINAL BILL (2 TYPES) & BREAK-UP BILL (DYNAMIC + ROWS)
+# PAGE 3: ESTIMATE, FINAL BILL (2 TYPES) & BREAK-UP BILL (CONTROLS ABOVE BILL)
 # ==============================================================================
 elif cur_page == "🧾 Final Bill & Break-Up Bill":
     render_back_bar("🧾 Estimate, Final Bill (2 Types) & Break-Up Bill")
@@ -2021,9 +2032,10 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             b_pt = next(p for p in patients if str(p.get("ip_no", "")).strip() == b_ip)
             folder_hint = sanitize_folder_name(b_ip, b_pt.get("patient_name", ""))
 
+            # Discharge Date & Room Days placed ABOVE the bill controls
             top_b1, top_b2, top_b3 = st.columns([1.4, 1.4, 2.2])
             default_dis = parse_ddmmyyyy(b_pt.get("discharge_date", "")) or now_ist().date()
-            dis_dt_in = top_b1.date_input("Bill / Discharge Date", value=default_dis, format="DD-MM-YYYY", key="fb_dis_dt")
+            dis_dt_in = top_b1.date_input("Discharge / Bill Date", value=default_dis, format="DD-MM-YYYY", key="fb_dis_dt")
             dis_dt_str = fmt_ddmmyyyy(dis_dt_in)
             auto_days = calc_stay_days(b_pt.get("admit_date", ""), dis_dt_str)
             stay_days_str = top_b2.text_input(
@@ -2045,6 +2057,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 s_days=stay_days,
                 d_rate=daily_rt,
                 rate_map=rate_map,
+                room_map=room_map,
             )
 
             b_tab_est, b_tab1, b_tab2, b_tab3 = st.tabs([
@@ -2073,7 +2086,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     "Select Final Bill Type",
                     [
                         "Type 1: Hospital Charges Only (Excluding Medicine & Lab)",
-                        "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Same as Estimate)",
+                        "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Insurance)",
                     ],
                     horizontal=True,
                     key="fb_type_radio",
@@ -2099,7 +2112,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     use_container_width=True,
                 )
-                dl_col2.info(f"Save inside patient folder **`{folder_hint}`** on your computer (Zero-value rows are automatically removed).")
+                dl_col2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
 
                 fb_html = build_final_bill_html(
                     pt_obj=b_pt,
@@ -2113,7 +2126,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 render_print_html(f"Final Bill — {b_ip}", fb_html, logo_b64)
 
             with b_tab2:
-                st.caption("Particulars 1 ('HOSPITAL BILL AND CONSULTATION CHARGES') automatically fetches Hospital Charges from Final Bill Type 1. Click **➕ Add Particular Row** to add more rows; zero-value rows are automatically removed from the bill.")
+                st.caption("Particulars 1 ('HOSPITAL BILL AND CONSULTATION CHARGES') auto-fetches Hospital Charges from Final Bill Type 1. Click **➕ Add Particular Row** to add more rows; zero-value rows are excluded.")
                 bu_h1, bu_h2 = st.columns([1.4, 1.4])
                 bu_date = bu_h1.date_input("Break-Up Bill Date", value=dis_dt_in, format="DD-MM-YYYY", key="bu_dt")
                 bu_date_str = fmt_ddmmyyyy(bu_date)
@@ -2144,29 +2157,11 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 for idx, (def_lbl, def_amt) in enumerate(default_bu_rows):
                     bc1, bc2 = st.columns([3.5, 1.5])
                     if idx == 0:
-                        lbl_v = bc1.text_input(
-                            "Particulars 1 (Auto-Linked from Final Bill 1)",
-                            value=def_lbl,
-                            key=f"bu_lbl_{b_ip}_0",
-                        )
-                        amt_v = bc2.text_input(
-                            "Amount (₹) 1",
-                            value=str(int(round(hosp_net))),
-                            key=f"bu_amt_{b_ip}_0_{int(round(hosp_net))}",
-                        )
+                        lbl_v = bc1.text_input("Particulars 1 (Auto-Linked from Final Bill 1)", value=def_lbl, key=f"bu_lbl_{b_ip}_0")
+                        amt_v = bc2.text_input("Amount (₹) 1", value=str(int(round(hosp_net))), key=f"bu_amt_{b_ip}_0_{int(round(hosp_net))}")
                     else:
-                        lbl_v = bc1.text_input(
-                            f"Particulars {idx + 1}",
-                            value=def_lbl,
-                            placeholder="e.g., U/S ABDOMEN & X-RAY CHEST PA VIEW",
-                            key=f"bu_lbl_{b_ip}_{idx}",
-                        )
-                        amt_v = bc2.text_input(
-                            f"Amount (₹) {idx + 1}",
-                            value=str(def_amt) if def_amt > 0 else "",
-                            placeholder="0.00",
-                            key=f"bu_amt_{b_ip}_{idx}",
-                        )
+                        lbl_v = bc1.text_input(f"Particulars {idx + 1}", value=def_lbl, placeholder="e.g., U/S ABDOMEN & X-RAY CHEST PA VIEW", key=f"bu_lbl_{b_ip}_{idx}")
+                        amt_v = bc2.text_input(f"Amount (₹) {idx + 1}", value=str(def_amt) if def_amt > 0 else "", placeholder="0.00", key=f"bu_amt_{b_ip}_{idx}")
                     if zfloat(amt_v) > 0:
                         edited_bu_items.append((lbl_v.strip() or f"CHARGES {idx + 1}", zfloat(amt_v)))
 
@@ -2179,7 +2174,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     use_container_width=True,
                 )
-                wd2.info(f"Save inside patient folder **`{folder_hint}`** on your computer (Zero-value rows are automatically excluded).")
+                wd2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
 
                 bu_html = build_breakup_bill_html(b_pt, bu_date_str, edited_bu_items)
                 render_print_html(f"Hospital Break Up Bill — {b_ip}", bu_html, logo_b64)
@@ -2690,53 +2685,41 @@ elif cur_page == "📂 1-Month History & Edit":
 
     with h_tab4:
         st.info(
-            "Hospital Standard Tariff & Common Daily Charges: "
-            "General Ward ₹1,000/day | Single Rooms (201–204, 301–302) ₹2,500/day (+₹500 A/C) | "
-            "Deluxe A/C Rooms (303, 304) ₹4,500/day | Auto Daily Charges: Dr. Ram Kumar MD, Duty Doctor, Nursing."
+            "Updated Hospital Tariff & Common Daily Charges (Auto-Applied to All Patients): "
+            "General Ward ₹1,500 + Dr ₹800 + Duty ₹400 + Nursing ₹300 = ₹3,000/day | "
+            "Single Room ₹3,000 (+₹500 A/C on req) + Dr ₹1,000 + Duty ₹600 + Nursing ₹400 = ₹5,000/day | "
+            "Deluxe A/C ₹4,500 + Dr ₹1,000 + Duty ₹600 + Nursing ₹400 = ₹6,500/day."
         )
 
-        if st.button("☁️ Sync & Upload Standard Room Tariff + Common Daily Charges to Google Sheets", type="primary", use_container_width=True, key="btn_sync_master_tariffs"):
+        if st.button("☁️ Sync & Upload Updated Room Master + Common Daily Charges to Google Sheets", type="primary", use_container_width=True, key="btn_sync_master_tariffs"):
             existing_rm_nos = {get_room_no(r) for r in data.get("rooms", [])}
             rm_synced = 0
             for rm_def in DEFAULT_ROOM_TARIFFS:
-                if rm_def["room_no"] in existing_rm_nos:
-                    res_rm = api_call({
-                        "action": "update_room",
-                        "room_no": rm_def["room_no"],
-                        "floor": rm_def["floor"],
-                        "category": rm_def["category"],
-                        "daily_rate": rm_def["daily_rate"],
-                        "status": next((r.get("status", "Vacant") for r in data.get("rooms", []) if get_room_no(r) == rm_def["room_no"]), "Vacant"),
-                    })
-                else:
-                    res_rm = api_call({
-                        "action": "add_room",
-                        "room_no": rm_def["room_no"],
-                        "floor": rm_def["floor"],
-                        "category": rm_def["category"],
-                        "daily_rate": rm_def["daily_rate"],
-                        "status": "Vacant",
-                    })
-                    if not res_rm.get("ok"):
-                        res_rm = api_call({
-                            "action": "update_room",
-                            "room_no": rm_def["room_no"],
-                            "floor": rm_def["floor"],
-                            "category": rm_def["category"],
-                            "daily_rate": rm_def["daily_rate"],
-                            "status": "Vacant",
-                        })
+                payload_rm = {
+                    "action": "update_room" if rm_def["room_no"] in existing_rm_nos else "add_room",
+                    "room_no": rm_def["room_no"],
+                    "floor": rm_def["floor"],
+                    "category": rm_def["category"],
+                    "daily_rate": rm_def["daily_rate"],
+                    "dr_rate": rm_def["dr_rate"],
+                    "duty_rate": rm_def["duty_rate"],
+                    "nursing_rate": rm_def["nursing_rate"],
+                    "status": next((r.get("status", "Vacant") for r in data.get("rooms", []) if get_room_no(r) == rm_def["room_no"]), "Vacant"),
+                }
+                res_rm = api_call(payload_rm)
+                if not res_rm.get("ok"):
+                    payload_rm["action"] = "update_room"
+                    res_rm = api_call(payload_rm)
                 if res_rm.get("ok"):
                     rm_synced += 1
 
             rt_synced = 0
             for idx_d, rt_def in enumerate(DEFAULT_COMMON_RATES):
-                cur_val = int(round(rate_map.get(rt_def["rate_key"], rt_def["amount"])))
                 res_rt = api_call({
                     "action": "update_rate",
                     "rate_key": rt_def["rate_key"],
                     "label": rt_def["label"],
-                    "amount": cur_val,
+                    "amount": rt_def["amount"],
                 }, refresh_cache=(idx_d == len(DEFAULT_COMMON_RATES) - 1))
                 if res_rt.get("ok"):
                     rt_synced += 1
@@ -2747,28 +2730,38 @@ elif cur_page == "📂 1-Month History & Edit":
         t1, t2 = st.columns(2)
         with t1:
             st.markdown("**Rooms Master (Edit Room Rate / Status)**")
-            if rooms:
-                st.dataframe(pd.DataFrame(rooms), use_container_width=True, hide_index=True)
-                rm_opts_e = ["Select"] + [f"{get_room_no(r)} | {clean_category(r.get('category'))} (₹{r.get('daily_rate')}/day | {r.get('status')})" for r in rooms]
-                sel_rm_e = st.selectbox("Select Room to Edit", rm_opts_e, index=0, key="edit_rm_sel")
-                if sel_rm_e != "Select":
-                    rno_e = sel_rm_e.split("|")[0].strip()
-                    rm_e_obj = next(r for r in rooms if get_room_no(r) == rno_e)
-                    with st.form(f"edit_room_master_{rno_e}"):
-                        rc1, rc2, rc3 = st.columns(3)
-                        nrm_cat = rc1.text_input("Category", value=clean_category(rm_e_obj.get("category", "")))
-                        nrm_rt = rc2.text_input("Daily Rate (₹)", value=str(int(num(rm_e_obj.get("daily_rate", 0)))))
-                        nrm_st = rc3.selectbox("Status", ["Vacant", "Occupied"], index=0 if str(rm_e_obj.get("status", "Vacant")).strip() != "Occupied" else 1)
-                        if st.form_submit_button("💾 Save Room Settings", use_container_width=True):
-                            res = api_call({
-                                "action": "update_room", "room_no": rno_e,
-                                "category": nrm_cat.strip(), "daily_rate": zint(nrm_rt), "status": nrm_st,
-                            }, refresh_cache=True)
-                            if res.get("ok"):
-                                st.success(f"Room {rno_e} updated!")
-                                st.rerun()
+            rm_display = []
+            seen_rms = set()
+            for r in rooms:
+                rno = get_room_no(r)
+                if rno:
+                    seen_rms.add(rno)
+                    rm_display.append(r)
+            for dr in DEFAULT_ROOM_TARIFFS:
+                if dr["room_no"] not in seen_rms:
+                    rm_display.append(dr)
+
+            st.dataframe(pd.DataFrame(rm_display), use_container_width=True, hide_index=True)
+            rm_opts_e = ["Select"] + [f"{get_room_no(r)} | {clean_category(r.get('category'))} (₹{r.get('daily_rate')}/day | {r.get('status')})" for r in rm_display]
+            sel_rm_e = st.selectbox("Select Room to Edit", rm_opts_e, index=0, key="edit_rm_sel")
+            if sel_rm_e != "Select":
+                rno_e = sel_rm_e.split("|")[0].strip()
+                rm_e_obj = next(r for r in rm_display if get_room_no(r) == rno_e)
+                with st.form(f"edit_room_master_{rno_e}"):
+                    rc1, rc2, rc3 = st.columns(3)
+                    nrm_cat = rc1.text_input("Category", value=clean_category(rm_e_obj.get("category", "")))
+                    nrm_rt = rc2.text_input("Daily Rate (₹)", value=str(int(num(rm_e_obj.get("daily_rate", 0)))))
+                    nrm_st = rc3.selectbox("Status", ["Vacant", "Occupied"], index=0 if str(rm_e_obj.get("status", "Vacant")).strip() != "Occupied" else 1)
+                    if st.form_submit_button("💾 Save Room Settings", use_container_width=True):
+                        res = api_call({
+                            "action": "update_room", "room_no": rno_e,
+                            "category": nrm_cat.strip(), "daily_rate": zint(nrm_rt), "status": nrm_st,
+                        }, refresh_cache=True)
+                        if res.get("ok"):
+                            st.success(f"Room {rno_e} updated!")
+                            st.rerun()
         with t2:
-            st.markdown("**Service Tariffs & Common Daily Charges (Edit Anytime)**")
+            st.markdown("**Service Tariffs & Common Daily Charges (Editable Anytime)**")
             display_rates = []
             seen_keys = set()
             for r in rates:
