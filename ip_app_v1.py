@@ -1125,8 +1125,7 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     p_sig = doc.add_paragraph()
     p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p_sig.paragraph_format.space_before = Pt(40)
-    rs = p_sig.add_run("DR K V RAM KUMAR MD
-LAKSHMI GAYATRI HOSPITAL")
+    rs = p_sig.add_run("DR K V RAM KUMAR MD\nLAKSHMI GAYATRI HOSPITAL")
     rs.bold = True
     rs.font.size = Pt(11)
 
