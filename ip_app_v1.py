@@ -424,13 +424,13 @@ def get_room_daily_breakdown(pt_obj: dict, room_map: dict, rate_map: dict) -> tu
     rm_rt = snap_rt if snap_rt > 0 else num(rm.get("daily_rate", 1500))
 
     if "deluxe" in cat_low:
-        dr_d = num(rate_map.get("DR_RAM_DAILY", 1000)) or 1000.0
-        duty_d = num(rate_map.get("DUTY_DR_DAILY", 600)) or 600.0
-        nurs_d = num(rate_map.get("NURSING_DAILY", 400)) or 400.0
+        dr_d = 1000.0
+        duty_d = 600.0
+        nurs_d = 400.0
     elif "single" in cat_low:
-        dr_d = num(rate_map.get("DR_RAM_DAILY", 1000)) or 1000.0
-        duty_d = num(rate_map.get("DUTY_DR_DAILY", 600)) or 600.0
-        nurs_d = num(rate_map.get("NURSING_DAILY", 400)) or 400.0
+        dr_d = 1000.0
+        duty_d = 600.0
+        nurs_d = 400.0
     else:
         dr_d = num(rate_map.get("DR_RAM_DAILY", 800)) or 800.0
         duty_d = num(rate_map.get("DUTY_DR_DAILY", 400)) or 400.0
