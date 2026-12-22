@@ -2127,17 +2127,17 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
         hosp_net = max(0.0, mx["hosp_total"] - disc_v)
         is_hosp_only = fb_type.startswith("Type 1")
                 dl_col1, dl_col2 = st.columns([2, 3])
-                excel_bytes = generate_final_bill_excel(
-                    pt_obj=b_pt,
-                    mx=mx,
-                    dis_d=dis_dt_str,
-                    disc_a=disc_v,
-                    hospital_only=is_hosp_only,
-                    auth_staff=active_staff,
-                )
-                dl_col1.download_button(
-                    label=f"📥 Save Final Bill as Excel (.xlsx) → {folder_hint}",
-                    data=excel_bytes,
+        excel_bytes = generate_final_bill_excel(
+            pt_obj=b_pt,
+            mx=mx,
+            dis_d=dis_dt_str,
+            disc_a=disc_v,
+            hospital_only=is_hosp_only,
+            auth_staff=active_staff,
+        )
+        dl_col1.download_button(
+            label=f"💾 Save Final Bill as Excel (.xlsx) → {folder_hint}",
+            data=excel_bytes,
                     file_name=f"{folder_hint}_{'Hospital_Only' if is_hosp_only else 'Complete'}_Final_Bill.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     use_container_width=True,
