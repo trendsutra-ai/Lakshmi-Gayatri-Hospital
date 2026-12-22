@@ -435,6 +435,8 @@ def get_room_daily_breakdown(pt_obj: dict, room_map: dict, rate_map: dict) -> tu
         duty_d = num(rate_map.get("DUTY_DR_DAILY", 400)) or 400.0
         nurs_d = num(rate_map.get("NURSING_DAILY", 300)) or 300.0
 
+    return rm_rt, dr_d, duty_d, nurs_d
+
 
 # ==============================================================================
 # DATE-WISE MATRIX & FINANCIAL ENGINE
@@ -696,9 +698,9 @@ def build_final_bill_html(
     if bill_mode == "ESTIMATE":
         title_badge = "ESTIMATE BILL"
     elif bill_mode == "HOSPITAL_ONLY":
-        title_badge = "FINAL BILL (HOSPITAL CHARGES ONLY)"
+        title_badge = "FINAL BILL"
     else:
-        title_badge = "FINAL BILL (COMPLETE SUMMARY — INSURANCE)"
+        title_badge = "FINAL BILL"
 
     now_str = now_ist()
 
@@ -880,12 +882,24 @@ def build_breakup_bill_html(pt_obj: dict, bill_date: str, breakup_items: list) -
     """
 
 
-def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig: bool = False):
+def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig: bool = False, letterhead_mode: bool = False):
     logo_tag = (
         f'<img src="data:image/png;base64,{logo_b64}" style="width:70px;height:70px;object-fit:contain;" />'
         if logo_b64
         else '<div style="width:64px;height:64px;border:2px solid #0b3d91;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#d32f2f;font-size:20px;">LG</div>'
     )
+    if letterhead_mode:
+        header_block = '<div class="lh-spacer"></div>'
+    else:
+        header_block = f'''
+        <div class="hdr">
+          {logo_tag}
+          <div>
+            <div class="hdr-title">{HOSPITAL_NAME}</div>
+            <div class="hdr-sub">{HOSPITAL_ADDRESS}<br/><strong>{HOSPITAL_CONTACT}</strong></div>
+          </div>
+        </div>
+        '''
     sig_html = (
         '<div class="sig"><span>Doctor / Authorized Sign</span><span>Reception / Cashier Sign</span></div>'
         if show_footer_sig
@@ -901,6 +915,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
       .no-print {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; background: #dbeafe; padding: 8px 12px; border-radius: 6px; border: 1px solid #93c5fd; }}
       .print-btn {{ background: #1d4ed8; color: #fff; border: none; padding: 7px 14px; border-radius: 5px; font-weight: 700; cursor: pointer; }}
       .sheet {{ border: 1.5px solid #111827; padding: 14px 16px; max-width: 820px; margin: auto; background: #fff; }}
+      .lh-spacer {{ height: 60mm; width: 100%; border-bottom: 1px dashed #cbd5e1; margin-bottom: 8px; box-sizing: border-box; }}
       .hdr {{ display: flex; align-items: center; justify-content: center; text-align: center; gap: 14px; border-bottom: 1.5px solid #111827; padding-bottom: 8px; margin-bottom: 8px; }}
       .hdr-title {{ font-size: 22px; font-weight: 800; color: #111827; letter-spacing: 0.4px; }}
       .hdr-sub {{ font-size: 11.5px; color: #1f2937; margin-top: 2px; line-height: 1.35; }}
@@ -913,7 +928,12 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
       .r {{ text-align: right; }}
       .c {{ text-align: center; }}
       .sig {{ display: flex; justify-content: space-between; margin-top: 32px; font-size: 12.5px; font-weight: 700; }}
-      @media print {{ .no-print {{ display: none !important; }} body {{ padding: 0; }} .sheet {{ border: none; }} }}
+      @media print {{
+        .no-print {{ display: none !important; }}
+        body {{ padding: 0; margin: 0; }}
+        .sheet {{ border: none; padding-top: 0; }}
+        .lh-spacer {{ height: 60mm !important; border-bottom: none !important; }}
+      }}
     </style>
     </head>
     <body>
@@ -922,20 +942,14 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
         <button class="print-btn" onclick="window.print()">Print Now</button>
       </div>
       <div class="sheet">
-        <div class="hdr">
-          {logo_tag}
-          <div>
-            <div class="hdr-title">{HOSPITAL_NAME}</div>
-            <div class="hdr-sub">{HOSPITAL_ADDRESS}<br/><strong>{HOSPITAL_CONTACT}</strong></div>
-          </div>
-        </div>
+        {header_block}
         {body_html}
         {sig_html}
       </div>
     </body>
     </html>
     """
-    components.html(html, height=660, scrolling=True)
+    components.html(html, height=740 if letterhead_mode else 660, scrolling=True)
 
 
 # ==============================================================================
@@ -948,6 +962,7 @@ def generate_final_bill_excel(
     disc_a: float = 0.0,
     hospital_only: bool = False,
     auth_staff: str = "K.SHARON",
+    bill_title: str = "FINAL BILL",
 ) -> bytes:
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -972,7 +987,7 @@ def generate_final_bill_excel(
     ws.cell(1, 1).alignment = Alignment(horizontal="center", vertical="center")
 
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last_col_idx)
-    ws.cell(2, 1, "FINAL BILL (HOSPITAL CHARGES ONLY)" if hospital_only else "FINAL BILL (COMPLETE SUMMARY)").font = f_sub
+    ws.cell(2, 1, bill_title).font = f_sub
     ws.cell(2, 1).alignment = Alignment(horizontal="center", vertical="center")
 
     ws.cell(3, 1, f"NAME: {str(pt_obj.get('patient_name', '')).upper()}").font = f_bold
@@ -1515,6 +1530,27 @@ if cur_page == "🏠 Home":
                         else:
                             st.error(res.get("error"))
 
+                home_folder_hint = sanitize_folder_name(picked_ip, picked_pt.get("patient_name", ""))
+                home_est_xlsx = generate_final_bill_excel(
+                    pt_obj=picked_pt,
+                    mx=mx_live,
+                    dis_d=ref_dt_str,
+                    disc_a=zint(est_disc_in),
+                    hospital_only=False,
+                    auth_staff=active_staff,
+                    bill_title="ESTIMATE BILL",
+                )
+                he1, he2 = st.columns([2, 3])
+                he1.download_button(
+                    label=f"📥 Save Estimate Bill as Excel (.xlsx) → {home_folder_hint}",
+                    data=home_est_xlsx,
+                    file_name=f"{home_folder_hint}_Estimate_Bill.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    key=f"dl_home_est_xlsx_{picked_ip}",
+                )
+                he2.info(f"Save inside patient folder **`{home_folder_hint}`** (Zero-value rows are automatically excluded).")
+
                 est_html = build_final_bill_html(
                     pt_obj=picked_pt,
                     mx=mx_live,
@@ -1524,7 +1560,7 @@ if cur_page == "🏠 Home":
                     base_room_rate=room_rate_map.get(str(picked_pt.get("unit_id", "")).strip(), 0.0),
                     auth_staff=active_staff,
                 )
-                render_print_html(f"Estimate Bill — {picked_ip}", est_html, logo_b64)
+                render_print_html(f"Estimate Bill — {picked_ip}", est_html, logo_b64, letterhead_mode=True)
 
     st.divider()
     st.subheader("Floor-Wise Rooms & Beds")
@@ -2079,6 +2115,26 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
 
             with b_tab_est:
                 est_disc = zint(st.text_input("Estimate Discount (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="est_disc"))
+                est_excel_bytes = generate_final_bill_excel(
+                    pt_obj=b_pt,
+                    mx=mx,
+                    dis_d=dis_dt_str,
+                    disc_a=est_disc,
+                    hospital_only=False,
+                    auth_staff=active_staff,
+                    bill_title="ESTIMATE BILL",
+                )
+                est_c1, est_c2 = st.columns([2, 3])
+                est_c1.download_button(
+                    label=f"📥 Save Estimate Bill as Excel (.xlsx) → {folder_hint}",
+                    data=est_excel_bytes,
+                    file_name=f"{folder_hint}_Estimate_Bill.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    key=f"dl_est_xlsx_{b_ip}",
+                )
+                est_c2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
+
                 est_html = build_final_bill_html(
                     pt_obj=b_pt,
                     mx=mx,
@@ -2088,7 +2144,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     base_room_rate=base_rm_rt,
                     auth_staff=active_staff,
                 )
-                render_print_html(f"Estimate Bill — {b_ip}", est_html, logo_b64)
+                render_print_html(f"Estimate Bill — {b_ip}", est_html, logo_b64, letterhead_mode=True)
 
             with b_tab1:
                 fb_c1, fb_c2 = st.columns([2.4, 1.2])
@@ -2133,7 +2189,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     base_room_rate=base_rm_rt,
                     auth_staff=active_staff,
                 )
-                render_print_html(f"Final Bill — {b_ip}", fb_html, logo_b64)
+                render_print_html(f"Final Bill — {b_ip}", fb_html, logo_b64, letterhead_mode=True)
 
             with b_tab2:
                 st.caption("Particulars 1 ('HOSPITAL BILL AND CONSULTATION CHARGES') auto-fetches Hospital Charges from Final Bill Type 1. Click **➕ Add Particular Row** to add more rows; zero-value rows are excluded.")
@@ -2187,7 +2243,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 wd2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
 
                 bu_html = build_breakup_bill_html(b_pt, bu_date_str, edited_bu_items)
-                render_print_html(f"Hospital Break Up Bill — {b_ip}", bu_html, logo_b64)
+                render_print_html(f"Hospital Break Up Bill — {b_ip}", bu_html, logo_b64, letterhead_mode=True)
 
             with b_tab3:
                 if str(b_pt.get("status", "")).strip() != "Admitted":
