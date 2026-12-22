@@ -2142,17 +2142,17 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     use_container_width=True,
                 )
-                dl_col2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
-
-                fb_html = build_final_bill_html(
-                    pt_obj=b_pt,
-                    mx=mx,
-                    dis_d=dis_dt_str,
-                    disc_a=disc_v,
-                    bill_mode="HOSPITAL_ONLY" if is_hosp_only else "FULL",
-                    base_room_rate=base_rm_rt,
-                    auth_staff=active_staff,
-                )
+        dl_col2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
+        
+        fb_html = build_final_bill_html(
+        pt_obj=b_pt,
+        mx=mx,
+        dis_d=dis_dt_str,
+        disc_a=disc_v,
+        bill_mode="HOSPITAL_ONLY" if is_hosp_only else "FULL",
+        base_room_rate=base_rm_rt,
+        auth_staff=active_staff,
+        )
                 render_print_html(f"Final Bill — {b_ip}", fb_html, logo_b64)
 
             with b_tab2:
