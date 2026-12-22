@@ -2100,17 +2100,16 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             key=f"dl_est_xlsx_{b_ip}",
         )
             est_c2.info(f"Save inside patient folder **{est_folder_hint}** (Zero-value rows are automatically excluded).")
-            est_html = build_final_bill_html(
-                    pt_obj=b_pt,
-                    mx=mx,
-                    dis_d=dis_dt_str,
-                    disc_a=est_disc,
-                    bill_mode="ESTIMATE",
-                    base_room_rate=base_rm_rt,
-                    auth_staff=active_staff,
-                )
-                render_print_html(f"Estimate Bill — {b_ip}", est_html, logo_b64)
-
+        est_html = build_final_bill_html(
+            pt_obj=b_pt,
+            mx=mx,
+            dis_d=dis_dt_str,
+            disc_a=est_disc,
+            bill_mode="ESTIMATE",
+            base_room_rate=base_rm_rt,
+            auth_staff=active_staff,
+        )
+        render_print_html(f"Estimate Bill — {b_ip}", est_html, logo_b64)
             with b_tab1:
                 fb_c1, fb_c2 = st.columns([2.4, 1.2])
                 fb_type = fb_c1.radio(
