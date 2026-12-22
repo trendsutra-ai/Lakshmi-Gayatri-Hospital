@@ -2073,55 +2073,55 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             )
 
             b_tab_est, b_tab1, b_tab2, b_tab3 = st.tabs([
-                "📋 1. Estimate Bill",
-                "📊 2. Final Bill (Hospital Only / Complete)",
-                "📝 3. Hospital Break-Up Bill (+ Add Rows)",
-                "🏁 4. Discharge & Bed Release",
-            ])
+        "📋 1. Estimate Bill",
+        "📊 2. Final Bill (Hospital Only / Complete)",
+        "📝 3. Hospital Break-Up Bill (+ Add Rows)",
+        "🏁 4. Discharge & Bed Release",
+    ])
 
-                with b_tab_est:
-            est_disc = zint(st.text_input("Estimate Discount (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="est_disc"))
-            est_folder_hint = f"{str(b_pt.get('ip_no', '')).strip()}_{str(b_pt.get('patient_name', '')).strip().lower().replace(' ', '_')}"
-            est_excel_bytes = generate_final_bill_excel(
-                pt_obj=b_pt,
-                mx=mx,
-                dis_d=dis_dt_str,
-                disc_a=est_disc,
-                hospital_only=True,
-                auth_staff=active_staff,
-            )
-            est_c1, est_c2 = st.columns([2, 3])
-            est_c1.download_button(
-                label=f"💾 Save Estimate Bill as Excel (.xlsx) → {est_folder_hint}",
-                data=est_excel_bytes,
-                file_name=f"{est_folder_hint}_Estimate_Bill.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-                key=f"dl_est_xlsx_{b_ip}",
-            )
-            est_c2.info(f"Save inside patient folder **{est_folder_hint}** (Zero-value rows are automatically excluded).")
-            est_html = build_final_bill_html(
-                pt_obj=b_pt,
-                mx=mx,
-                dis_d=dis_dt_str,
-                disc_a=est_disc,
-                bill_mode="ESTIMATE",
-                base_room_rate=base_rm_rt,
-                auth_staff=active_staff,
-            )
+    with b_tab_est:
+        est_disc = zint(st.text_input("Estimate Discount (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="est_disc"))
+        est_folder_hint = f"{str(b_pt.get('ip_no', '')).strip()}_{str(b_pt.get('patient_name', '')).strip().lower().replace(' ', '_')}"
+        est_excel_bytes = generate_final_bill_excel(
+            pt_obj=b_pt,
+            mx=mx,
+            dis_d=dis_dt_str,
+            disc_a=est_disc,
+            hospital_only=True,
+            auth_staff=active_staff,
+        )
+        est_c1, est_c2 = st.columns([2, 3])
+        est_c1.download_button(
+            label=f"💾 Save Estimate Bill as Excel (.xlsx) → {est_folder_hint}",
+            data=est_excel_bytes,
+            file_name=f"{est_folder_hint}_Estimate_Bill.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            key=f"dl_est_xlsx_{b_ip}",
+        )
+        est_c2.info(f"Save inside patient folder **{est_folder_hint}** (Zero-value rows are automatically excluded).")
+        est_html = build_final_bill_html(
+            pt_obj=b_pt,
+            mx=mx,
+            dis_d=dis_dt_str,
+            disc_a=est_disc,
+            bill_mode="ESTIMATE",
+            base_room_rate=base_rm_rt,
+            auth_staff=active_staff,
+        )
         render_print_html(f"Estimate Bill — {b_ip}", est_html, logo_b64)
 
-            with b_tab1:
-            fb_c1, fb_c2 = st.columns([2.4, 1.2])
-            fb_type = fb_c1.radio(
-                "Select Final Bill Type",
-                [
-                    "Type 1: Hospital Charges Only (Excluding Medicine & Lab)",
-                    "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Insurance)",
-                ],
-                horizontal=True,
-                key="fb_type_radio",
-            )
+    with b_tab1:
+        fb_c1, fb_c2 = st.columns([2.4, 1.2])
+        fb_type = fb_c1.radio(
+            "Select Final Bill Type",
+            [
+                "Type 1: Hospital Charges Only (Excluding Medicine & Lab)",
+                "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Insurance)",
+            ],
+            horizontal=True,
+            key="fb_type_radio",
+        )
                 disc_in = fb_c2.text_input("Doctor Discount on Hospital Bill (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="fb_disc")
                 disc_v = zint(disc_in)
                 hosp_net = max(0.0, mx["hosp_total"] - disc_v)
