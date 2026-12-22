@@ -2082,7 +2082,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             with b_tab_est:
                 est_disc = zint(st.text_input("Estimate Discount (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="est_disc"))
                 est_folder_hint = f"{str(b_pt.get('ip_no', '')).strip()}_{str(b_pt.get('patient_name', '')).strip().lower().replace(' ', '_')}"
-        est_excel_bytes = generate_final_bill_excel(
+            est_excel_bytes = generate_final_bill_excel(
             pt_obj=b_pt,
             mx=mx,
             dis_d=dis_dt_str,
