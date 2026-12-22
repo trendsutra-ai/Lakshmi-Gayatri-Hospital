@@ -1545,7 +1545,9 @@ if cur_page == "🏠 Home":
             cip = str(rm.get("current_ip_no", "")).strip()
             pt_match = next((p for p in admitted_pts if str(p.get("ip_no", "")).strip() == cip), None)
             if pt_match:
-                ac_tag = " | A/C" if is_patient_ac(pt_match, float(rt)) else ""
+                room_cat_val = str(pt_match.get("room_category") or cat or "")
+has_ac = ("(A/C)" in room_cat_val.upper()) or (room_cat_val.strip().upper().endswith("A/C"))
+ac_tag = " | A/C" if has_ac else ""
                 pt_label = f"<br/><b>{cip}</b> — {pt_match.get('patient_name')}<br/><span style='font-size:11.5px;opacity:0.9;'>Admit: {pt_match.get('admit_date', '')}{ac_tag}</span>"
             else:
                 pt_label = ""
