@@ -2126,7 +2126,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
         disc_v = zint(disc_in)
         hosp_net = max(0.0, mx["hosp_total"] - disc_v)
         is_hosp_only = fb_type.startswith("Type 1")
-                dl_col1, dl_col2 = st.columns([2, 3])
+        dl_col1, dl_col2 = st.columns([2, 3])
         excel_bytes = generate_final_bill_excel(
             pt_obj=b_pt,
             mx=mx,
