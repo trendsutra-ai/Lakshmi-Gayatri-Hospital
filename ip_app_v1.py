@@ -77,8 +77,8 @@ DEFAULT_ROOM_TARIFFS = [
     {"room_no": "204", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "301", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "302", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
-    {"room_no": "303", "floor": "3rd Floor", "category": "Deluxe Room (A/C)", "daily_rate": 4500, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe A/C Room (Total 6500)"},
-    {"room_no": "304", "floor": "3rd Floor", "category": "Deluxe Room (A/C)", "daily_rate": 4500, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe A/C Room (Total 6500)"},
+    {"room_no": "303", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    
     {"room_no": "OT", "floor": "OT Block", "category": "Operation Theatre", "daily_rate": 0, "dr_rate": 0, "duty_rate": 0, "nursing_rate": 0, "status": "Vacant", "current_ip_no": "", "notes": "OT / Procedure Block"},
 ]
 
