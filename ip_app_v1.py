@@ -68,9 +68,9 @@ MATRIX_ROWS = [
 # Single Room: 3000 (AC +500 on req; Dr 1000, Duty 600, Nursing 400 => 5000)
 # Deluxe Room: 4500 (AC; Dr 1000, Duty 600, Nursing 400 => 6500)
 DEFAULT_ROOM_TARIFFS = [
-    {"room_no": "101", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
-    {"room_no": "102", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
-    {"room_no": "103", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
+    {"room_no": "101", "floor": "1st Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "102", "floor": "1st Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
+    {"room_no": "103", "floor": "1st Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "201", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "202", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "203", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
