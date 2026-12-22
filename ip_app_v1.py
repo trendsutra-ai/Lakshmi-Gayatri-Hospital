@@ -698,9 +698,9 @@ def build_final_bill_html(
     if bill_mode == "ESTIMATE":
         title_badge = "ESTIMATE BILL"
     elif bill_mode == "HOSPITAL_ONLY":
-        title_badge = "FINAL BILL (HOSPITAL CHARGES ONLY)"
+        title_badge = "FINAL BILL"
     else:
-        title_badge = "FINAL BILL (COMPLETE SUMMARY — INSURANCE)"
+        title_badge = "FINAL BILL"
 
     now_str = now_ist()
 
@@ -974,7 +974,7 @@ def generate_final_bill_excel(
     ws.cell(1, 1).alignment = Alignment(horizontal="center", vertical="center")
 
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last_col_idx)
-    ws.cell(2, 1, "FINAL BILL (HOSPITAL CHARGES ONLY)" if hospital_only else "FINAL BILL (COMPLETE SUMMARY)").font = f_sub
+    ws.cell(2, 1, "FINAL BILL").font = f_sub
     ws.cell(2, 1).alignment = Alignment(horizontal="center", vertical="center")
 
     ws.cell(3, 1, f"NAME: {str(pt_obj.get('patient_name', '')).upper()}").font = f_bold
