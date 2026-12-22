@@ -2099,7 +2099,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             use_container_width=True,
             key=f"dl_est_xlsx_{b_ip}",
         )
-            est_c2.info(f"Save inside patient folder **{est_folder_hint}** (Zero-value rows are automatically excluded).")
+        est_c2.info(f"Save inside patient folder **{est_folder_hint}** (Zero-value rows are automatically excluded).")
         est_html = build_final_bill_html(
             pt_obj=b_pt,
             mx=mx,
