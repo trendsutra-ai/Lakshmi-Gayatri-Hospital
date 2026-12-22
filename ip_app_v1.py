@@ -928,11 +928,15 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
       .r {{ text-align: right; }}
       .c {{ text-align: center; }}
       .sig {{ display: flex; justify-content: space-between; margin-top: 32px; font-size: 12.5px; font-weight: 700; }}
+      @page {{
+        size: auto;
+        margin: 0mm;
+      }}
       @media print {{
         .no-print {{ display: none !important; }}
-        body {{ padding: 0; margin: 0; }}
-        .sheet {{ border: none; padding-top: 0; }}
-        .lh-spacer {{ height: 60mm !important; border-bottom: none !important; }}
+        html, body {{ padding: 0 !important; margin: 0 !important; }}
+        .sheet {{ border: none !important; padding: 10mm 12mm 8mm 12mm !important; max-width: 100% !important; }}
+        .lh-spacer {{ height: 50mm !important; border-bottom: none !important; }}
       }}
     </style>
     </head>
