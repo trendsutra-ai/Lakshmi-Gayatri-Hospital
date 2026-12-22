@@ -2122,11 +2122,10 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             horizontal=True,
             key="fb_type_radio",
         )
-                disc_in = fb_c2.text_input("Doctor Discount on Hospital Bill (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="fb_disc")
-                disc_v = zint(disc_in)
-                hosp_net = max(0.0, mx["hosp_total"] - disc_v)
-                is_hosp_only = fb_type.startswith("Type 1")
-
+        disc_in = fb_c2.text_input("Doctor Discount on Hospital Bill (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="fb_disc")
+        disc_v = zint(disc_in)
+        hosp_net = max(0.0, mx["hosp_total"] - disc_v)
+        is_hosp_only = fb_type.startswith("Type 1")
                 dl_col1, dl_col2 = st.columns([2, 3])
                 excel_bytes = generate_final_bill_excel(
                     pt_obj=b_pt,
