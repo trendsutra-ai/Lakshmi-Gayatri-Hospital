@@ -2080,9 +2080,9 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             ])
 
             with b_tab_est:
-                est_disc = zint(st.text_input("Estimate Discount (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="est_disc"))
-                est_folder_hint = f"{str(b_pt.get('ip_no', '')).strip()}_{str(b_pt.get('patient_name', '')).strip().lower().replace(' ', '_')}"
-                est_excel_bytes = generate_final_bill_excel(
+        est_disc = zint(st.text_input("Estimate Discount (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="est_disc"))
+        est_folder_hint = f"{str(b_pt.get('ip_no', '')).strip()}_{str(b_pt.get('patient_name', '')).strip().lower().replace(' ', '_')}"
+        est_excel_bytes = generate_final_bill_excel(
             pt_obj=b_pt,
             mx=mx,
             dis_d=dis_dt_str,
@@ -2110,17 +2110,18 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             auth_staff=active_staff,
         )
         render_print_html(f"Estimate Bill — {b_ip}", est_html, logo_b64)
-            with b_tab1:
-                fb_c1, fb_c2 = st.columns([2.4, 1.2])
-                fb_type = fb_c1.radio(
-                    "Select Final Bill Type",
-                    [
-                        "Type 1: Hospital Charges Only (Excluding Medicine & Lab)",
-                        "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Insurance)",
-                    ],
-                    horizontal=True,
-                    key="fb_type_radio",
-                )
+
+        with b_tab1:
+            fb_c1, fb_c2 = st.columns([2.4, 1.2])
+            fb_type = fb_c1.radio(
+                "Select Final Bill Type",
+                [
+                    "Type 1: Hospital Charges Only (Excluding Medicine & Lab)",
+                    "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Insurance)",
+                ],
+                horizontal=True,
+                key="fb_type_radio",
+            )
                 disc_in = fb_c2.text_input("Doctor Discount on Hospital Bill (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="fb_disc")
                 disc_v = zint(disc_in)
                 hosp_net = max(0.0, mx["hosp_total"] - disc_v)
