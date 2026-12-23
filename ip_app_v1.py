@@ -45,7 +45,7 @@ DEFAULT_STAFF_PINS = {
 }
 DOCTOR_LIST = ["Dr K.V.Ram Kumar", "Duty Doctor", "Referral Doctor"]
 
-# Standard date-wise matrix rows matching hospital printed Final Bill
+# Standard date-wise matrix rows matching hospital printed Final Bill (Registration Charges at the very top!)
 MATRIX_ROWS = [
     ("REG_FEE", "REGISTRATION CHARGES"),
     ("ROOM", "ROOM CHARGES"),
@@ -63,10 +63,6 @@ MATRIX_ROWS = [
     ("OTHERS", "OTHER CHARGES"),
 ]
 
-# Updated Hospital Room Tariff Master per user instructions:
-# General Ward: 1500 (Dr 800, Duty 400, Nursing 300 => 3000)
-# Single Room: 3000 (AC +500 on req; Dr 1000, Duty 600, Nursing 400 => 5000)
-# Deluxe Room: 4500 (AC; Dr 1000, Duty 600, Nursing 400 => 6500)
 DEFAULT_ROOM_TARIFFS = [
     {"room_no": "101", "floor": "1st Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "102", "floor": "1st Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
@@ -75,7 +71,7 @@ DEFAULT_ROOM_TARIFFS = [
     {"room_no": "105 A", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
     {"room_no": "105 B", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
     {"room_no": "105 C", "floor": "1st Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
-    {"room_no": "106", "floor": "1st Floor", "category": "Deluxe Room", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe Room (Total 5000)"},
+    {"room_no": "106", "floor": "1st Floor", "category": "Deluxe Room", "daily_rate": 4500, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe Room A/C (Total 6500)"},
     {"room_no": "201", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "202", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "203", "floor": "2nd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
@@ -83,15 +79,13 @@ DEFAULT_ROOM_TARIFFS = [
     {"room_no": "205 A", "floor": "2nd Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
     {"room_no": "205 B", "floor": "2nd Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
     {"room_no": "205 C", "floor": "2nd Floor", "category": "General Ward (3-Sharing)", "daily_rate": 1500, "dr_rate": 800, "duty_rate": 400, "nursing_rate": 300, "status": "Vacant", "current_ip_no": "", "notes": "General Ward (Total 3000)"},
-    {"room_no": "206", "floor": "2nd Floor", "category": "Deluxe Room", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe Room (Total 5000)"},
+    {"room_no": "206", "floor": "2nd Floor", "category": "Deluxe Room", "daily_rate": 4500, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Deluxe Room A/C (Total 6500)"},
     {"room_no": "301", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "302", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
     {"room_no": "303", "floor": "3rd Floor", "category": "Single Room (A/C +₹500 on req)", "daily_rate": 3000, "dr_rate": 1000, "duty_rate": 600, "nursing_rate": 400, "status": "Vacant", "current_ip_no": "", "notes": "Single Room A/C (Total 5000)"},
-    
     {"room_no": "OT", "floor": "OT Block", "category": "Operation Theatre", "daily_rate": 0, "dr_rate": 0, "duty_rate": 0, "nursing_rate": 0, "status": "Vacant", "current_ip_no": "", "notes": "OT / Procedure Block"},
 ]
 
-# Common daily charges applied automatically (updated per user instructions)
 DEFAULT_COMMON_RATES = [
     {"rate_key": "REG_FEE", "label": "Registration Charges", "amount": 0},
     {"rate_key": "DR_RAM_DAILY", "label": "Dr. Ram Kumar MD (Daily Consultation)", "amount": 800},
@@ -205,7 +199,7 @@ def get_logo_b64() -> str:
 @st.cache_resource
 def get_http_session() -> requests.Session:
     s = requests.Session()
-    adapter = requests.adapters.HTTPAdapter(pool_connections=20, pool_maxsize=20, max_retries=2)
+    adapter = requests.adapters.HTTPAdapter(pool_connections=10, pool_maxsize=10, max_retries=1)
     s.mount("https://", adapter)
     return s
 
@@ -240,12 +234,15 @@ def api_call(payload: dict, refresh_cache: bool = False):
         payload = dict(payload)
         payload["return_all"] = True
     try:
-        r = get_http_session().post(url, json=payload, timeout=12)
+        r = get_http_session().post(url, json=payload, timeout=(6, 15))
+        r.raise_for_status()
         res = r.json()
         if res.get("ok") and "data" in res:
             st.session_state["ip_data"] = res["data"]
             st.session_state["ip_last_sync"] = now_ist()
         return res
+    except requests.exceptions.Timeout:
+        return {"ok": False, "error": "Server timeout (Apps Script slow). Click Sync to retry."}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
@@ -264,7 +261,7 @@ def load_data(force: bool = False):
                 {"ok": False, "rooms": [], "rates": [], "patients": [], "entries": [], "expenses": [], "handovers": []},
             )
             if get_script_url():
-                st.error(f"Sync Error: {res.get('error')}")
+                st.warning(f"⚠️ Connection notice: {res.get('error')} — Click 'Sync' if data looks empty.")
     return st.session_state["ip_data"]
 
 
@@ -364,13 +361,30 @@ def calc_stay_days(admit_ddmmyyyy: str, dis_ddmmyyyy: str) -> float:
     return 1.0
 
 
+def clear_transient_slips():
+    """Clears transient receipts/slips & edit popups whenever navigating between pages."""
+    for k in [
+        "home_adv_slip",
+        "print_slip_data",
+        "p2_adv_slip",
+        "show_quick_adv",
+        "led_edit_ids",
+        "hist_p_edit_ids",
+        "hist_e_edit_ids",
+        "hist_ex_edit_ids",
+        "day_ex_edit_ids",
+    ]:
+        st.session_state.pop(k, None)
+
+
 def go_to_page(page_name: str):
+    clear_transient_slips()
     st.session_state["nav_page"] = page_name
     st.rerun()
 
 
 def render_back_bar(current_title: str):
-    b1, b2 = st.columns([1.3, 6.7])
+    b1, b2 = st.columns([1.4, 6.6])
     with b1:
         if st.button("⬅️ Back to Home", key=f"back_{current_title}", use_container_width=True):
             go_to_page("🏠 Home")
@@ -422,11 +436,7 @@ def get_room_daily_breakdown(pt_obj: dict, room_map: dict, rate_map: dict) -> tu
     snap_rt = num(pt_obj.get("daily_rate_snapshot", 0))
     rm_rt = snap_rt if snap_rt > 0 else num(rm.get("daily_rate", 1500))
 
-    if "deluxe" in cat_low:
-        dr_d = 1000.0
-        duty_d = 600.0
-        nurs_d = 400.0
-    elif "single" in cat_low:
+    if "deluxe" in cat_low or "single" in cat_low:
         dr_d = 1000.0
         duty_d = 600.0
         nurs_d = 400.0
@@ -439,7 +449,7 @@ def get_room_daily_breakdown(pt_obj: dict, room_map: dict, rate_map: dict) -> tu
 
 
 # ==============================================================================
-# DATE-WISE MATRIX & FINANCIAL ENGINE
+# DATE-WISE MATRIX & STRICTLY SEPARATED FINANCIAL ENGINE (HOSP / MED / LAB)
 # ==============================================================================
 def build_datewise_matrix(
     pt_obj: dict,
@@ -496,7 +506,10 @@ def build_datewise_matrix(
 
     matrix = {rk: {dt: 0.0 for dt in date_cols} for rk, _ in MATRIX_ROWS}
 
-    reg_v = num(pt_obj.get("reg_fee", 0))
+    # Registration Charges: placed on Day 1 (first column, top row above Room Charges)
+    reg_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() in ("Reg Fee", "Registration Charges")]
+    reg_from_tx = sum(num(x.get("amount", 0)) or (num(x.get("cash", 0)) + num(x.get("phonepe", 0))) for x in reg_entries)
+    reg_v = max(num(pt_obj.get("reg_fee", 0)), reg_from_tx)
     if reg_v > 0:
         matrix["REG_FEE"][date_cols[0]] = reg_v
 
@@ -519,7 +532,7 @@ def build_datewise_matrix(
     lab_adv = 0.0
     lab_items_detail = []
 
-    non_charge_types = ("Reg Fee", "Advance", "Part Payment", "Final Settlement", "Room Shift", "Half Day Room")
+    non_charge_types = ("Reg Fee", "Registration Charges", "Advance", "Part Payment", "Final Settlement", "Room Shift", "Half Day Room")
 
     for x in tx_list:
         et = str(x.get("entry_type", "")).strip()
@@ -532,7 +545,9 @@ def build_datewise_matrix(
                 matrix[rk][dt] = 0.0
 
         amt = num(x.get("amount", 0))
-        item_adv, _ = parse_adv_bal(x.get("description", ""), amt)
+        direct_paid = num(x.get("cash", 0)) + num(x.get("phonepe", 0))
+        parsed_adv, _ = parse_adv_bal(x.get("description", ""), amt)
+        item_adv = direct_paid if direct_paid > 0 else parsed_adv
         clean_desc = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(x.get("description", "")).strip()).strip()
         et_low = et.lower()
 
@@ -578,30 +593,40 @@ def build_datewise_matrix(
     col_totals = {dt: sum(r[2][dt] for r in active_rows) for dt in date_cols}
     hosp_total = sum(r[3] for r in active_rows)
 
-    reg_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() == "Reg Fee"]
+    # Strictly separate Hospital Advance from Medicine Advance & Lab Advance
     reg_paid = sum(num(x.get("cash")) + num(x.get("phonepe")) for x in reg_entries) if reg_entries else reg_v
 
     adv_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() == "Advance"]
+    gen_adv = 0.0
     if adv_entries:
-        gen_adv = sum((num(x.get("cash")) + num(x.get("phonepe"))) or num(x.get("amount")) for x in adv_entries)
+        for ae in adv_entries:
+            ae_paid = (num(ae.get("cash")) + num(ae.get("phonepe"))) or num(ae.get("amount"))
+            ae_desc = str(ae.get("description", "")).lower()
+            if "medicine" in ae_desc or "med " in ae_desc:
+                med_adv += ae_paid
+            elif "lab" in ae_desc or "scan" in ae_desc:
+                lab_adv += ae_paid
+            else:
+                gen_adv += ae_paid
     else:
         gen_adv = num(pt_obj.get("advance_paid", 0))
 
-    part_paid = sum(
-        num(x.get("cash")) + num(x.get("phonepe"))
-        for x in tx_list
-        if str(x.get("entry_type", "")).strip() not in ("Reg Fee", "Advance")
-    )
+    hosp_item_paid = 0.0
+    for x in tx_list:
+        et_low = str(x.get("entry_type", "")).strip().lower()
+        if et_low in ("reg fee", "registration charges", "advance", "medicine", "lab / scan", "lab", "scan"):
+            continue
+        hosp_item_paid += num(x.get("cash")) + num(x.get("phonepe"))
 
-    hosp_advance = reg_paid + gen_adv + part_paid + extra_paid_now
+    hosp_advance = reg_paid + gen_adv + hosp_item_paid + extra_paid_now
     hosp_balance = hosp_total - hosp_advance
 
-    med_balance = max(0.0, med_total - med_adv)
-    lab_balance = max(0.0, lab_total - lab_adv)
+    med_balance = med_total - med_adv
+    lab_balance = lab_total - lab_adv
 
     grand_total = hosp_total + med_total + lab_total
     grand_advance = hosp_advance + med_adv + lab_adv
-    grand_balance = grand_total - grand_advance
+    grand_balance = hosp_balance + med_balance + lab_balance
 
     return {
         "date_cols": date_cols,
@@ -625,7 +650,7 @@ def build_datewise_matrix(
 
 
 # ==============================================================================
-# PRINTABLE HTML TEMPLATES (ZERO-VALUE ROWS EXCLUDED)
+# PRINTABLE HTML TEMPLATES (ESTIMATE, FINAL BILL TYPE 1 & TYPE 2, BREAK-UP)
 # ==============================================================================
 def build_advance_receipt_html(adv_data: dict) -> str:
     tot_v = int(round(num(adv_data.get("total", 0))))
@@ -659,7 +684,6 @@ def build_final_bill_html(
 
     th_dates = "".join(f"<th class='c'>{fmt_short_dot(dt) if dt else '&nbsp;'}</th>" for dt in display_cols)
 
-    # Filter out any zero-value rows
     non_zero_rows = [r for r in mx["active_rows"] if r[3] > 0]
     body_rows = ""
     for _, rlabel, dmap, rsum in non_zero_rows:
@@ -695,30 +719,24 @@ def build_final_bill_html(
     if disc_v > 0:
         disc_tr = f"<tr><td><strong>DOCTOR DISCOUNT</strong></td><td colspan='{col_span_mid}'></td><td class='r'><strong>- {disc_v:,}</strong></td></tr>"
 
-    if bill_mode == "ESTIMATE":
-        title_badge = "ESTIMATE BILL"
-    elif bill_mode == "HOSPITAL_ONLY":
-        title_badge = "FINAL BILL"
-    else:
-        title_badge = "FINAL BILL"
-
+    title_badge = "ESTIMATE BILL" if bill_mode == "ESTIMATE" else "FINAL BILL"
     now_str = now_ist()
 
     if bill_mode == "HOSPITAL_ONLY":
         summary_html = f"""
           <tr>
             <td><strong>HOSPITAL TOTAL AMOUNT</strong></td>
-            <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#334155;">
+            <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
               {amount_to_words_inr(hosp_net_v)}
             </td>
             <td class="r"><strong>{hosp_net_v:,}</strong></td>
           </tr>
           <tr>
-            <td><strong>ADVANCE AMOUNT</strong></td>
+            <td><strong>TOTAL PAID AMOUNT</strong></td>
             <td class="r"><strong>{hosp_adv_v:,}</strong></td>
           </tr>
           <tr>
-            <td><strong>BALANCE AMOUNT</strong></td>
+            <td><strong>BALANCE DUE</strong></td>
             <td class="r"><strong>{hosp_bal_v:,}</strong></td>
           </tr>
           <tr>
@@ -737,44 +755,56 @@ def build_final_bill_html(
         """
     else:
         grand_tot_v = hosp_net_v + med_tot_v + lab_tot_v
+        grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
         grand_bal_v = hosp_bal_v + med_bal_v + lab_bal_v
+
+        hosp_paid_lbl = "HOSPITAL ADVANCE AMOUNT" if bill_mode == "ESTIMATE" else "HOSPITAL PAID AMOUNT"
+        hosp_bal_lbl = "HOSPITAL BALANCE AMOUNT" if bill_mode == "ESTIMATE" else "HOSPITAL DUE"
+
+        med_paid_lbl = "MEDICINE ADVANCE AMOUNT" if bill_mode == "ESTIMATE" else "MEDICINE PAID AMOUNT"
+        med_bal_lbl = "MEDICINE BALANCE AMOUNT" if bill_mode == "ESTIMATE" else "MEDICINE DUE"
+
+        lab_paid_lbl = "LAB ADVANCE AMOUNT" if bill_mode == "ESTIMATE" else "LAB PAID AMOUNT"
+        lab_bal_lbl = "LAB BALANCE AMOUNT" if bill_mode == "ESTIMATE" else "LAB DUE"
+
         med_block = ""
         if med_tot_v > 0 or med_adv_v > 0:
             med_block = f"""
               <tr><td><strong>MEDICINE TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="3"></td><td class="r"><strong>{med_tot_v:,}</strong></td></tr>
-              <tr><td><strong>MEDICINE ADVANCE AMOUNT</strong></td><td class="r"><strong>{med_adv_v:,}</strong></td></tr>
-              <tr><td><strong>MEDICINE BALANCE AMOUNT</strong></td><td class="r"><strong>{med_bal_v:,}</strong></td></tr>
+              <tr><td><strong>{med_paid_lbl}</strong></td><td class="r"><strong>{med_adv_v:,}</strong></td></tr>
+              <tr><td><strong>{med_bal_lbl}</strong></td><td class="r"><strong>{med_bal_v:,}</strong></td></tr>
             """
         lab_block = ""
         if lab_tot_v > 0 or lab_adv_v > 0:
             lab_block = f"""
               <tr><td><strong>LAB TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="3"></td><td class="r"><strong>{lab_tot_v:,}</strong></td></tr>
-              <tr><td><strong>LAB ADVANCE AMOUNT</strong></td><td class="r"><strong>{lab_adv_v:,}</strong></td></tr>
-              <tr><td><strong>LAB BALANCE AMOUNT</strong></td><td class="r"><strong>{lab_bal_v:,}</strong></td></tr>
+              <tr><td><strong>{lab_paid_lbl}</strong></td><td class="r"><strong>{lab_adv_v:,}</strong></td></tr>
+              <tr><td><strong>{lab_bal_lbl}</strong></td><td class="r"><strong>{lab_bal_v:,}</strong></td></tr>
             """
+
         bot_rows = [f"<td><strong>HOSPITAL AMOUNT</strong></td><td colspan='{col_span_mid}' rowspan='4' style='vertical-align:bottom;text-align:center;padding-bottom:8px;'><strong>AUTHORIZED</strong><br/>{str(auth_staff or 'K.SHARON').upper()}</td><td class='r'>{hosp_net_v:,}</td>"]
         if med_tot_v > 0:
             bot_rows.append(f"<td><strong>MEDICINE AMOUNT</strong></td><td class='r'>{med_tot_v:,}</td>")
         if lab_tot_v > 0:
             bot_rows.append(f"<td><strong>LAB AMOUNT</strong></td><td class='r'>{lab_tot_v:,}</td>")
-        bot_rows.append(f"<th>TOTAL BALANCE AMOUNT</th><th class='r'>{grand_bal_v:,}</th>")
+        bot_rows.append(f"<th>TOTAL BALANCE DUE</th><th class='r'>{grand_bal_v:,}</th>")
         bot_rows[0] = bot_rows[0].replace("rowspan='4'", f"rowspan='{len(bot_rows)}'")
         bot_html = "".join(f"<tr>{r}</tr>" for r in bot_rows)
 
         summary_html = f"""
           <tr>
             <td><strong>HOSPITAL TOTAL AMOUNT</strong></td>
-            <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#334155;">
+            <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
               {amount_to_words_inr(grand_tot_v)}
             </td>
             <td class="r"><strong>{hosp_net_v:,}</strong></td>
           </tr>
           <tr>
-            <td><strong>ADVANCE AMOUNT</strong></td>
+            <td><strong>{hosp_paid_lbl}</strong></td>
             <td class="r"><strong>{hosp_adv_v:,}</strong></td>
           </tr>
           <tr>
-            <td><strong>BALANCE AMOUNT</strong></td>
+            <td><strong>{hosp_bal_lbl}</strong></td>
             <td class="r"><strong>{hosp_bal_v:,}</strong></td>
           </tr>
           {med_block}
@@ -782,6 +812,10 @@ def build_final_bill_html(
           <tr>
             <th colspan="{col_span_mid + 1}">TOTAL AMOUNT : (HOSPITAL, MEDICINE, LAB)</th>
             <th class="r">{grand_tot_v:,}</th>
+          </tr>
+          <tr>
+            <th colspan="{col_span_mid + 1}">TOTAL PAID AMOUNT : (HOSPITAL, MEDICINE, LAB)</th>
+            <th class="r">{grand_paid_v:,}</th>
           </tr>
           <tr>
             <th colspan="{col_span_mid + 1}">TOTAL BALANCE AMOUNT : (HOSPITAL, MEDICINE, LAB)</th>
@@ -891,7 +925,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
     if letterhead_mode:
         header_block = '<div class="lh-spacer"></div>'
     else:
-        header_block = f'''
+        header_block = f"""
         <div class="hdr">
           {logo_tag}
           <div>
@@ -899,7 +933,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
             <div class="hdr-sub">{HOSPITAL_ADDRESS}<br/><strong>{HOSPITAL_CONTACT}</strong></div>
           </div>
         </div>
-        '''
+        """
     sig_html = (
         '<div class="sig"><span>Doctor / Authorized Sign</span><span>Reception / Cashier Sign</span></div>'
         if show_footer_sig
@@ -953,7 +987,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
     </body>
     </html>
     """
-    components.html(html, height=740 if letterhead_mode else 660, scrolling=True)
+    components.html(html, height=760 if letterhead_mode else 660, scrolling=True)
 
 
 # ==============================================================================
@@ -1069,33 +1103,35 @@ def generate_final_bill_excel(
     if hospital_only:
         summary_blocks = [
             ("HOSPITAL TOTAL AMOUNT", hosp_net_v),
-            ("ADVANCE AMOUNT", hosp_adv_v),
-            ("BALANCE AMOUNT", hosp_bal_v),
+            ("TOTAL PAID AMOUNT", hosp_adv_v),
+            ("BALANCE DUE", hosp_bal_v),
             ("NET HOSPITAL PAYABLE AMOUNT", hosp_net_v),
             ("NET HOSPITAL BALANCE DUE", hosp_bal_v),
         ]
     else:
         grand_tot_v = hosp_net_v + med_tot_v + lab_tot_v
+        grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
         grand_bal_v = hosp_bal_v + med_bal_v + lab_bal_v
         summary_blocks = [
             ("HOSPITAL TOTAL AMOUNT", hosp_net_v),
-            ("ADVANCE AMOUNT", hosp_adv_v),
-            ("BALANCE AMOUNT", hosp_bal_v),
+            ("HOSPITAL PAID / ADVANCE AMOUNT", hosp_adv_v),
+            ("HOSPITAL BALANCE / DUE", hosp_bal_v),
         ]
         if med_tot_v > 0 or med_adv_v > 0:
             summary_blocks.extend([
                 ("MEDICINE TOTAL AMOUNT", med_tot_v),
-                ("MEDICINE ADVANCE AMOUNT", med_adv_v),
-                ("MEDICINE BALANCE AMOUNT", med_bal_v),
+                ("MEDICINE PAID / ADVANCE AMOUNT", med_adv_v),
+                ("MEDICINE BALANCE / DUE", med_bal_v),
             ])
         if lab_tot_v > 0 or lab_adv_v > 0:
             summary_blocks.extend([
                 ("LAB TOTAL AMOUNT", lab_tot_v),
-                ("LAB ADVANCE AMOUNT", lab_adv_v),
-                ("LAB BALANCE AMOUNT", lab_bal_v),
+                ("LAB PAID / ADVANCE AMOUNT", lab_adv_v),
+                ("LAB BALANCE / DUE", lab_bal_v),
             ])
         summary_blocks.extend([
             ("TOTAL AMOUNT : (HOSPITAL, MEDICINE, LAB)", grand_tot_v),
+            ("TOTAL PAID AMOUNT : (HOSPITAL, MEDICINE, LAB)", grand_paid_v),
             ("TOTAL BALANCE AMOUNT : (HOSPITAL, MEDICINE, LAB)", grand_bal_v),
             ("HOSPITAL AMOUNT", hosp_net_v),
         ])
@@ -1103,7 +1139,7 @@ def generate_final_bill_excel(
             summary_blocks.append(("MEDICINE AMOUNT", med_tot_v))
         if lab_tot_v > 0:
             summary_blocks.append(("LAB AMOUNT", lab_tot_v))
-        summary_blocks.append(("TOTAL BALANCE AMOUNT", grand_bal_v))
+        summary_blocks.append(("TOTAL BALANCE DUE", grand_bal_v))
 
     if disc_v > 0:
         summary_blocks.insert(0, ("DOCTOR DISCOUNT", -disc_v))
@@ -1147,11 +1183,11 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
 
     p_hdr = doc.add_paragraph()
     p_hdr.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_h = p_hdr.add_run(HOSPITAL_NAME + " ")
+    r_h = p_hdr.add_run(HOSPITAL_NAME + "\n")
     r_h.bold = True
     r_h.font.size = Pt(18)
     r_h.font.color.rgb = RGBColor(11, 61, 145)
-    r_sub = p_hdr.add_run(f"{HOSPITAL_ADDRESS} {HOSPITAL_CONTACT}")
+    r_sub = p_hdr.add_run(f"{HOSPITAL_ADDRESS}\n{HOSPITAL_CONTACT}")
     r_sub.font.size = Pt(10)
 
     p_meta = doc.add_paragraph()
@@ -1211,7 +1247,7 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     p_sig = doc.add_paragraph()
     p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p_sig.paragraph_format.space_before = Pt(40)
-    rs = p_sig.add_run("DR K V RAM KUMAR MD — LAKSHMI GAYATRI HOSPITAL")
+    rs = p_sig.add_run("DR K V RAM KUMAR MD\nLAKSHMI GAYATRI HOSPITAL")
     rs.bold = True
     rs.font.size = Pt(11)
 
@@ -1220,7 +1256,7 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     return buf.getvalue()
 
 
-# ---------------- ADAPTIVE DARK / LIGHT CSS ----------------
+# ---------------- ADAPTIVE DARK / LIGHT CSS (CLEAN BORDERS & CONSISTENT LOOK) ----------------
 st.markdown(
     """
     <style>
@@ -1333,11 +1369,13 @@ with top2:
 with top3:
     st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
     if st.button("🔄 Sync", use_container_width=True):
+        clear_transient_slips()
         load_data(force=True)
         st.rerun()
 with top4:
     st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
     if st.button("🚪 Logout", use_container_width=True):
+        clear_transient_slips()
         del st.session_state["locked_staff"]
         st.rerun()
 
@@ -1392,6 +1430,7 @@ if cur_page == "🏠 Home":
     with sr_c3:
         st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
         if st.button("💳 Quick Advance Payment", type="primary", use_container_width=True, key="btn_toggle_quick_adv"):
+            st.session_state.pop("home_adv_slip", None)
             st.session_state["show_quick_adv"] = not st.session_state.get("show_quick_adv", False)
 
     if st.session_state.get("show_quick_adv", False):
@@ -1408,54 +1447,65 @@ if cur_page == "🏠 Home":
                 qa_pp = q4.text_input("PhonePe (₹)", value="", placeholder="0", key="qa_pp")
                 qa_note = q5.text_input("Notes", value="", placeholder="Hospital Advance", key="qa_note")
 
-                if st.button("✅ Save & Print Advance Receipt", type="primary", use_container_width=True, key="btn_save_qa"):
-                    tot_qa = zint(qa_cash) + zint(qa_pp)
-                    if qa_sel == "Select":
-                        st.warning("Please select a patient.")
-                    elif tot_qa <= 0:
-                        st.warning("Enter Cash or PhonePe advance amount greater than 0.")
-                    else:
-                        q_ip = qa_sel.split("—")[0].strip()
-                        q_pt = next(p for p in admitted_pts if p["ip_no"] == q_ip)
-                        q_eid = make_ip_entry_id(q_ip, entries, 0)
-                        res = api_call({
-                            "action": "add_entry",
-                            "entry_id": q_eid,
-                            "custom_entry_id": q_eid,
-                            "date": fmt_ddmmyyyy(qa_dt),
-                            "ip_no": q_ip,
-                            "patient_name": q_pt["patient_name"],
-                            "unit_id": q_pt["unit_id"],
-                            "entry_type": "Advance",
-                            "description": qa_note.strip() or "Hospital Advance",
-                            "unit_basis": "Fixed",
-                            "qty_val": 1,
-                            "rate": 0,
-                            "amount": 0,
-                            "cash": zint(qa_cash),
-                            "phonepe": zint(qa_pp),
-                            "staff_name": active_staff,
-                        }, refresh_cache=True)
-                        if res.get("ok"):
-                            st.session_state["home_adv_slip"] = {
+                qb1, qb2 = st.columns([3, 1])
+                with qb1:
+                    if st.button("✅ Save & Print Advance Receipt", type="primary", use_container_width=True, key="btn_save_qa"):
+                        tot_qa = zint(qa_cash) + zint(qa_pp)
+                        if qa_sel == "Select":
+                            st.warning("Please select a patient.")
+                        elif tot_qa <= 0:
+                            st.warning("Enter Cash or PhonePe advance amount greater than 0.")
+                        else:
+                            q_ip = qa_sel.split("—")[0].strip()
+                            q_pt = next(p for p in admitted_pts if p["ip_no"] == q_ip)
+                            q_eid = make_ip_entry_id(q_ip, entries, 0)
+                            res = api_call({
+                                "action": "add_entry",
                                 "entry_id": q_eid,
+                                "custom_entry_id": q_eid,
                                 "date": fmt_ddmmyyyy(qa_dt),
                                 "ip_no": q_ip,
-                                "unit_id": q_pt["unit_id"],
                                 "patient_name": q_pt["patient_name"],
+                                "unit_id": q_pt["unit_id"],
+                                "entry_type": "Advance",
+                                "description": qa_note.strip() or "Hospital Advance",
+                                "unit_basis": "Fixed",
+                                "qty_val": 1,
+                                "rate": 0,
+                                "amount": 0,
                                 "cash": zint(qa_cash),
                                 "phonepe": zint(qa_pp),
-                                "total": tot_qa,
-                                "notes": qa_note.strip() or "Hospital Advance",
-                            }
-                            st.session_state["show_quick_adv"] = False
-                            st.success(f"Advance ₹{tot_qa:,} saved for {q_ip}!")
-                            st.rerun()
-                        else:
-                            st.error(res.get("error"))
+                                "staff_name": active_staff,
+                            }, refresh_cache=True)
+                            if res.get("ok"):
+                                st.session_state["home_adv_slip"] = {
+                                    "entry_id": q_eid,
+                                    "date": fmt_ddmmyyyy(qa_dt),
+                                    "ip_no": q_ip,
+                                    "unit_id": q_pt["unit_id"],
+                                    "patient_name": q_pt["patient_name"],
+                                    "cash": zint(qa_cash),
+                                    "phonepe": zint(qa_pp),
+                                    "total": tot_qa,
+                                    "notes": qa_note.strip() or "Hospital Advance",
+                                }
+                                st.session_state["show_quick_adv"] = False
+                                st.success(f"Advance ₹{tot_qa:,} saved for {q_ip}!")
+                                st.rerun()
+                            else:
+                                st.error(res.get("error"))
+                with qb2:
+                    if st.button("✖️ Close", use_container_width=True, key="btn_close_qa"):
+                        st.session_state["show_quick_adv"] = False
+                        st.rerun()
 
     if "home_adv_slip" in st.session_state:
         hs = st.session_state["home_adv_slip"]
+        rc_top1, rc_top2 = st.columns([4, 1])
+        rc_top1.success(f"Advance Receipt Ready for **{hs['ip_no']} — {hs['patient_name']}**")
+        if rc_top2.button("⬅️ Back / Close Receipt", type="primary", use_container_width=True, key="btn_close_home_adv_slip"):
+            del st.session_state["home_adv_slip"]
+            st.rerun()
         render_print_html(f"Advance Receipt — {hs['ip_no']}", build_advance_receipt_html(hs), logo_b64)
 
     if ip_search_q:
@@ -1476,7 +1526,6 @@ if cur_page == "🏠 Home":
             picked_pt = next(p for p in matched_pts if str(p.get("ip_no", "")).strip() == picked_ip)
             p_tx = get_patient_entries(picked_ip, picked_pt, entries)
 
-            # Date selector so user can generate bill for ANY previous/current date
             sd1, sd2, sd3 = st.columns([1.4, 1.3, 1.3])
             default_ref_d = parse_ddmmyyyy(picked_pt.get("discharge_date", "")) or now_ist().date()
             ref_dt_in = sd1.date_input("Bill Date (Past / Current)", value=default_ref_d, format="DD-MM-YYYY", key=f"home_bill_dt_{picked_ip}")
@@ -1490,14 +1539,13 @@ if cur_page == "🏠 Home":
             mx_live = build_datewise_matrix(picked_pt, p_tx, ref_dt_str, s_days, d_rt, rate_map, room_map)
 
             m1, m2, m3, m4, m5 = st.columns(5)
-            m1.metric("Hospital Total", f"₹{int(round(mx_live['hosp_total'])):,}")
-            m2.metric("Medicine Total", f"₹{int(round(mx_live['med_total'])):,}")
-            m3.metric("Lab Total", f"₹{int(round(mx_live['lab_total'])):,}")
+            m1.metric("Hospital Total", f"₹{int(round(mx_live['hosp_total'])):,}", f"Bal: ₹{int(round(mx_live['hosp_balance'])):,}")
+            m2.metric("Medicine Total", f"₹{int(round(mx_live['med_total'])):,}", f"Bal: ₹{int(round(mx_live['med_balance'])):,}")
+            m3.metric("Lab Total", f"₹{int(round(mx_live['lab_total'])):,}", f"Bal: ₹{int(round(mx_live['lab_balance'])):,}")
             m4.metric("Total Paid / Advance", f"₹{int(round(mx_live['grand_advance'])):,}")
             m5.metric("Net Balance Due", f"₹{int(round(mx_live['grand_balance'])):,}")
 
-            # Patient Summary (Editable & Printable) + Estimate Bill
-            with st.expander(f"📝 Patient Summary (Edit & Print) — {picked_ip} ({picked_pt['patient_name']})", expanded=True):
+            with st.expander(f"📝 Patient Summary, Transactions & Estimate Bill — {picked_ip} ({picked_pt['patient_name']})", expanded=True):
                 with st.form(f"home_summary_edit_{picked_ip}"):
                     qe1, qe2, qe3, qe4 = st.columns([1.8, 1.0, 1.2, 1.1])
                     qe_name = qe1.text_input("Patient Name", value=picked_pt.get("patient_name", ""))
@@ -1533,6 +1581,21 @@ if cur_page == "🏠 Home":
                             st.rerun()
                         else:
                             st.error(res.get("error"))
+
+                if p_tx:
+                    st.markdown("**📋 Patient Activities / Transactions Ledger**")
+                    act_rows = []
+                    for tx in p_tx:
+                        act_rows.append({
+                            "Entry ID": tx.get("entry_id", ""),
+                            "Date": tx.get("date", ""),
+                            "Activity / Type": tx.get("entry_type", ""),
+                            "Details": re.sub(r"\s*\[Adv:[^\]]*\]", "", str(tx.get("description", "")).strip()),
+                            "Amount (₹)": int(round(num(tx.get("amount", 0)))),
+                            "Cash (₹)": int(round(num(tx.get("cash", 0)))),
+                            "PhonePe (₹)": int(round(num(tx.get("phonepe", 0)))),
+                        })
+                    st.dataframe(pd.DataFrame(act_rows), use_container_width=True, hide_index=True)
 
                 home_folder_hint = sanitize_folder_name(picked_ip, picked_pt.get("patient_name", ""))
                 home_est_xlsx = generate_final_bill_excel(
@@ -1636,7 +1699,6 @@ if cur_page == "🏠 Home":
 
         ac_col, c1, c2, c3, c4 = st.columns([1.35, 1.0, 1.2, 1.2, 1.25])
         single_ac_req = ac_col.checkbox("Single Room AC (+₹500)", value=False)
-        # Default Reg Fee is 0 (no forced 200)
         reg_amt = c1.text_input("Reg Fee (₹)", value="", placeholder="0")
         adv_cash = c2.text_input("Advance Cash (₹)", value="", placeholder="0")
         adv_phonepe = c3.text_input("Advance PhonePe (₹)", value="", placeholder="0")
@@ -1666,7 +1728,6 @@ if cur_page == "🏠 Home":
                 ac_selected = bool(is_deluxe or (single_ac_req and is_single))
                 if c_rt == 0 and base_rt > 0:
                     c_rt = base_rt + (500 if (single_ac_req and is_single) else 0)
-                # Strictly 0 if left blank (no default 200)
                 r_fee = zint(reg_amt) if str(reg_amt).strip() else 0
                 a_cash = zint(adv_cash)
                 a_pp = zint(adv_phonepe)
@@ -1725,6 +1786,11 @@ if cur_page == "🏠 Home":
 
     if "print_slip_data" in st.session_state:
         s = st.session_state["print_slip_data"]
+        sl1, sl2 = st.columns([4, 1])
+        sl1.success(f"Admission Slip Ready for **{s['ip_no']} — {s['patient_name']}**")
+        if sl2.button("⬅️ Back / Close Slip", type="primary", use_container_width=True, key="btn_close_admit_slip"):
+            del st.session_state["print_slip_data"]
+            st.rerun()
         room_lbl = format_room_display(s, room_rate_map.get(str(s.get("unit_id", "")).strip(), 0.0))
         body = f"""
         <div class="doc-badge">IN-PATIENT ADMISSION SLIP</div>
@@ -1740,7 +1806,7 @@ if cur_page == "🏠 Home":
         render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64)
 
 # ==============================================================================
-# PAGE 2: DAILY CHARGES, ROOM SHIFT & INLINE LEDGER EDIT/SAVE/DELETE
+# PAGE 2: DAILY CHARGES, ROOM SHIFT & SEPARATE EDIT / SAVE / DELETE WORKFLOW
 # ==============================================================================
 elif cur_page == "💉 Daily Charges & Room Shift":
     render_back_bar("💉 Daily Charges, Advance & Room / AC Shift")
@@ -1826,8 +1892,8 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     else:
                         st.error(res_p.get("error") or res_e.get("error"))
 
-            # Removed Duty Doctor, Dr. Ram Kumar MD, Nursing buttons; Added Extra and Others
             charge_options = [
+                "Registration Fee",
                 "Medicine",
                 "Oxygen",
                 "Nebulization",
@@ -1863,15 +1929,29 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                 for chg in selected_types:
                     st.markdown(f"**{chg}**")
                     if chg == "Advance":
-                        a1, a2, a3, a4 = st.columns([1.1, 1.1, 1.1, 2.2])
+                        a1, a2, a3, a4, a5 = st.columns([1.0, 1.0, 1.0, 1.2, 1.8])
                         adv_c_s = a1.text_input("Cash Advance (₹)", value="", placeholder="0", key=f"advc_{entry_fk}_{chg}")
                         adv_p_s = a2.text_input("PhonePe Advance (₹)", value="", placeholder="0", key=f"advp_{entry_fk}_{chg}")
                         adv_tot_v = zint(adv_c_s) + zint(adv_p_s)
                         a3.text_input("Total Advance (Auto)", value=str(adv_tot_v), disabled=True, key=f"advt_{entry_fk}_{chg}")
-                        c_note = a4.text_input("Advance Notes", value="", placeholder="Hospital / Medicine / Lab Advance", key=f"n_{entry_fk}_{chg}")
+                        adv_for = a4.selectbox("Advance For", ["Hospital", "Medicine", "Lab / Scan"], index=0, key=f"advfor_{entry_fk}_{chg}")
+                        c_note = a5.text_input("Advance Notes", value="", placeholder=f"{adv_for} Advance", key=f"n_{entry_fk}_{chg}")
                         total_cash_auto += zint(adv_c_s)
                         total_pp_auto += zint(adv_p_s)
-                        per_charge_rows.append((chg, adv_tot_v, zint(adv_c_s), zint(adv_p_s), 0, c_note.strip()))
+                        full_adv_note = c_note.strip() or f"{adv_for} Advance"
+                        if adv_for != "Hospital" and adv_for.lower() not in full_adv_note.lower():
+                            full_adv_note = f"{adv_for} Advance - {full_adv_note}"
+                        per_charge_rows.append((chg, adv_tot_v, zint(adv_c_s), zint(adv_p_s), 0, full_adv_note))
+                    elif chg == "Registration Fee":
+                        rg1, rg2, rg3, rg4 = st.columns([1.1, 1.1, 1.1, 2.2])
+                        rg_tot_s = rg1.text_input("Registration Charges (₹)", value="", placeholder="0", key=f"tot_{entry_fk}_{chg}")
+                        rg_cash_s = rg2.text_input("Cash Paid (₹)", value="", placeholder="0", key=f"cash_{entry_fk}_{chg}")
+                        rg_pp_s = rg3.text_input("PhonePe Paid (₹)", value="", placeholder="0", key=f"pp_{entry_fk}_{chg}")
+                        rg_note = rg4.text_input("Notes", value="", placeholder="Registration Charges (Top Row Day 1)", key=f"n_{entry_fk}_{chg}")
+                        rg_tot_v = zint(rg_tot_s) or (zint(rg_cash_s) + zint(rg_pp_s))
+                        total_cash_auto += zint(rg_cash_s)
+                        total_pp_auto += zint(rg_pp_s)
+                        per_charge_rows.append((chg, rg_tot_v, zint(rg_cash_s), zint(rg_pp_s), max(0, rg_tot_v - zint(rg_cash_s) - zint(rg_pp_s)), rg_note.strip() or "Registration Charges"))
                     else:
                         r1, r2, r3, r4, r5 = st.columns([1.0, 1.0, 1.0, 1.0, 1.8])
                         c_tot_s = r1.text_input("Total Amount (₹)", value="", placeholder="0", key=f"tot_{entry_fk}_{chg}")
@@ -1899,10 +1979,11 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     for idx, (chg, tot_v, cash_v, pp_v, bal_v, c_note) in enumerate(per_charge_rows):
                         adv_v = cash_v + pp_v
                         is_adv = chg == "Advance"
+                        is_reg = chg == "Registration Fee"
                         bill_amt = 0 if is_adv else tot_v
                         custom_eid = make_ip_entry_id(cur_pt["ip_no"], entries, idx)
                         note_full = c_note or chg
-                        if not is_adv and (adv_v > 0 or bal_v > 0):
+                        if not is_adv and not is_reg and (adv_v > 0 or bal_v > 0):
                             note_full = f"{note_full} [Adv: ₹{adv_v:,}, Bal: ₹{bal_v:,}]"
 
                         res = api_call(
@@ -1914,7 +1995,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                 "ip_no": cur_pt["ip_no"],
                                 "patient_name": cur_pt["patient_name"],
                                 "unit_id": cur_pt["unit_id"],
-                                "entry_type": chg,
+                                "entry_type": "Reg Fee" if is_reg else chg,
                                 "description": note_full,
                                 "unit_basis": "Fixed",
                                 "qty_val": 1,
@@ -1924,11 +2005,30 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                 "phonepe": pp_v,
                                 "staff_name": active_staff,
                             },
-                            refresh_cache=(idx == len(per_charge_rows) - 1),
+                            refresh_cache=(idx == len(per_charge_rows) - 1 and not is_reg),
                         )
                         if res.get("ok"):
                             saved_count += 1
                             total_bill_saved += bill_amt
+                            if is_reg and tot_v > 0:
+                                new_reg_total = int(round(num(cur_pt.get("reg_fee", 0)))) + tot_v
+                                api_call({
+                                    "action": "update_patient",
+                                    "ip_no": cur_pt["ip_no"],
+                                    "new_ip_no": cur_pt["ip_no"],
+                                    "patient_name": cur_pt["patient_name"],
+                                    "age_sex": cur_pt.get("age_sex", ""),
+                                    "phone": cur_pt.get("phone", ""),
+                                    "address": cur_pt.get("address", ""),
+                                    "aadhar_no": cur_pt.get("aadhar_no", ""),
+                                    "unit_id": cur_pt.get("unit_id", ""),
+                                    "room_category": cur_pt.get("room_category", ""),
+                                    "doctor_name": cur_pt.get("doctor_name", ""),
+                                    "daily_rate_snapshot": zint(cur_pt.get("daily_rate_snapshot", 0)),
+                                    "reg_fee": new_reg_total,
+                                    "advance_paid": zint(cur_pt.get("advance_paid", 0)),
+                                    "staff_name": active_staff,
+                                }, refresh_cache=True)
                             if is_adv and adv_v > 0:
                                 st.session_state["p2_adv_slip"] = {
                                     "entry_id": custom_eid,
@@ -1953,23 +2053,29 @@ elif cur_page == "💉 Daily Charges & Room Shift":
 
             if st.session_state.get("p2_adv_slip", {}).get("ip_no") == sel_ip:
                 p2_s = st.session_state["p2_adv_slip"]
+                p2c1, p2c2 = st.columns([4, 1])
+                p2c1.success(f"Advance Receipt Ready for **{p2_s['ip_no']}**")
+                if p2c2.button("⬅️ Back / Close Receipt", type="primary", use_container_width=True, key="btn_close_p2_slip"):
+                    del st.session_state["p2_adv_slip"]
+                    st.rerun()
                 render_print_html(f"Advance Receipt — {p2_s['ip_no']}", build_advance_receipt_html(p2_s), logo_b64)
 
-            with st.expander(f"📋 Current Ledger (Checkboxes: Edit / Save / Delete) — {cur_pt['ip_no']} ({cur_pt['patient_name']})", expanded=True):
+            with st.expander(f"📋 Current Ledger (Tick Checkboxes → Edit / Save / Delete) — {cur_pt['ip_no']} ({cur_pt['patient_name']})", expanded=True):
                 pt_entries = get_patient_entries(sel_ip, cur_pt, entries)
                 if pt_entries:
                     led_rows = []
                     for x in pt_entries:
                         tot_v = int(round(num(x.get("amount", 0))))
                         et = str(x.get("entry_type", "")).strip()
-                        if et in ("Reg Fee", "Advance", "Part Payment", "Final Settlement"):
+                        if et in ("Reg Fee", "Registration Charges", "Advance", "Part Payment", "Final Settlement"):
                             paid_v = int(round(num(x.get("cash", 0)) + num(x.get("phonepe", 0)))) or tot_v
                             adv_v = paid_v
                             bal_v = 0
                         else:
-                            a_parsed, b_parsed = parse_adv_bal(x.get("description", ""), float(tot_v))
-                            adv_v = int(round(a_parsed))
-                            bal_v = int(round(b_parsed))
+                            a_parsed, _ = parse_adv_bal(x.get("description", ""), float(tot_v))
+                            direct_p = int(round(num(x.get("cash", 0)) + num(x.get("phonepe", 0))))
+                            adv_v = direct_p if direct_p > 0 else int(round(a_parsed))
+                            bal_v = max(0, tot_v - adv_v)
                         clean_d = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(x.get("description", "")).strip()).strip()
                         led_rows.append({
                             "Select": False,
@@ -1993,54 +2099,19 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         df_led,
                         use_container_width=True,
                         hide_index=True,
-                        disabled=["Entry ID", "Advance (₹)", "Balance (₹)"],
+                        disabled=["Entry ID", "Date", "Type", "Details", "Total (₹)", "Cash (₹)", "PhonePe (₹)", "Advance (₹)", "Balance (₹)"],
                         column_config={
                             "Select": st.column_config.CheckboxColumn("Select", default=False),
-                            "Total (₹)": st.column_config.NumberColumn("Total (₹)", min_value=0, step=1),
-                            "Cash (₹)": st.column_config.NumberColumn("Cash (₹)", min_value=0, step=1),
-                            "PhonePe (₹)": st.column_config.NumberColumn("PhonePe (₹)", min_value=0, step=1),
                         },
                         key=f"led_editor_{sel_ip}_{sel_all_led}",
                     )
 
                     checked_led = edited_led[edited_led["Select"] == True]
-                    ac1, ac2, ac3 = st.columns([1.4, 1.4, 3.2])
+                    ac1, ac2, _ = st.columns([1.2, 1.2, 3.6])
                     with ac1:
-                        if st.button("💾 Edit / Save Selected", type="primary", disabled=checked_led.empty, use_container_width=True, key=f"btn_led_save_{sel_ip}"):
-                            upd_ok = 0
-                            for idx_r, row_r in checked_led.iterrows():
-                                eid_r = str(row_r["Entry ID"])
-                                orig_e = next((x for x in pt_entries if str(x.get("entry_id")) == eid_r), {})
-                                if is_date_locked(orig_e.get("date", ""), active_staff, handovers):
-                                    st.error(f"🔒 {eid_r} date is locked by Handover.")
-                                    continue
-                                n_tot = zint(row_r["Total (₹)"])
-                                n_c = zint(row_r["Cash (₹)"])
-                                n_p = zint(row_r["PhonePe (₹)"])
-                                n_dt = str(row_r["Date"]).strip() or orig_e.get("date", "")
-                                n_desc = str(row_r["Details"]).strip()
-                                et_r = str(row_r["Type"]).strip()
-                                if et_r != "Advance" and (n_c + n_p > 0 or max(0, n_tot - (n_c + n_p)) > 0):
-                                    n_desc = f"{n_desc} [Adv: ₹{n_c + n_p:,}, Bal: ₹{max(0, n_tot - (n_c + n_p)):,}]"
-                                res_u = api_call({
-                                    "action": "update_entry",
-                                    "entry_id": eid_r,
-                                    "date": n_dt,
-                                    "entry_type": et_r,
-                                    "unit_basis": orig_e.get("unit_basis") or "Fixed",
-                                    "qty_val": 1,
-                                    "rate": n_tot,
-                                    "amount": n_tot,
-                                    "description": n_desc,
-                                    "cash": n_c,
-                                    "phonepe": n_p,
-                                    "staff_name": active_staff,
-                                }, refresh_cache=(idx_r == checked_led.index[-1]))
-                                if res_u.get("ok"):
-                                    upd_ok += 1
-                            if upd_ok:
-                                st.success(f"Saved {upd_ok} edited row(s)!")
-                                st.rerun()
+                        if st.button("✏️ Edit Selected", type="primary", disabled=checked_led.empty, use_container_width=True, key=f"btn_led_open_edit_{sel_ip}"):
+                            st.session_state["led_edit_ids"] = list(checked_led["Entry ID"].astype(str))
+                            st.rerun()
 
                     with ac2:
                         if st.button("🗑️ Delete Selected", disabled=checked_led.empty, use_container_width=True, key=f"btn_led_del_{sel_ip}"):
@@ -2056,13 +2127,76 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                 if res_d.get("ok"):
                                     del_ok += 1
                             if del_ok:
+                                st.session_state.pop("led_edit_ids", None)
                                 st.success(f"Deleted {del_ok} selected row(s)!")
                                 st.rerun()
+
+                    edit_ids_active = [eid for eid in st.session_state.get("led_edit_ids", []) if any(str(x.get("entry_id")) == eid for x in pt_entries)]
+                    if edit_ids_active:
+                        with st.container(border=True):
+                            st.markdown("#### ✏️ Edit Selected Activities (Modify values below & click Save)")
+                            with st.form(f"form_led_edit_panel_{sel_ip}"):
+                                updated_payloads = []
+                                for eid_ed in edit_ids_active:
+                                    orig_e = next(x for x in pt_entries if str(x.get("entry_id")) == eid_ed)
+                                    clean_d_ed = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(orig_e.get("description", "")).strip()).strip()
+                                    st.markdown(f"**Entry ID: `{eid_ed}`** ({orig_e.get('entry_type', '')})")
+                                    ec_1, ec_2, ec_3, ec_4, ec_5, ec_6 = st.columns([1.1, 1.2, 1.8, 1.0, 1.0, 1.0])
+                                    ed_dt = ec_1.text_input("Date (DD-MM-YYYY)", value=str(orig_e.get("date", "")), key=f"ed_dt_{eid_ed}")
+                                    ed_type = ec_2.text_input("Type", value=str(orig_e.get("entry_type", "")), key=f"ed_tp_{eid_ed}")
+                                    ed_desc = ec_3.text_input("Details", value=clean_d_ed, key=f"ed_ds_{eid_ed}")
+                                    ed_tot = ec_4.text_input("Total (₹)", value=str(int(round(num(orig_e.get("amount", 0))))), key=f"ed_tt_{eid_ed}")
+                                    ed_cash = ec_5.text_input("Cash (₹)", value=str(int(round(num(orig_e.get("cash", 0))))), key=f"ed_cs_{eid_ed}")
+                                    ed_pp = ec_6.text_input("PhonePe (₹)", value=str(int(round(num(orig_e.get("phonepe", 0))))), key=f"ed_pp_{eid_ed}")
+                                    updated_payloads.append((orig_e, ed_dt, ed_type, ed_desc, ed_tot, ed_cash, ed_pp))
+
+                                sb1, sb2 = st.columns([2, 1])
+                                save_clicked = sb1.form_submit_button("💾 Save Edited Activities", type="primary", use_container_width=True)
+                                cancel_clicked = sb2.form_submit_button("✖️ Cancel Edit", use_container_width=True)
+
+                                if cancel_clicked:
+                                    st.session_state.pop("led_edit_ids", None)
+                                    st.rerun()
+
+                                if save_clicked:
+                                    upd_ok = 0
+                                    for idx_u, (orig_e, ed_dt, ed_type, ed_desc, ed_tot, ed_cash, ed_pp) in enumerate(updated_payloads):
+                                        eid_r = str(orig_e.get("entry_id"))
+                                        if is_date_locked(orig_e.get("date", ""), active_staff, handovers):
+                                            st.error(f"🔒 {eid_r} date is locked by Handover.")
+                                            continue
+                                        n_tot = zint(ed_tot)
+                                        n_c = zint(ed_cash)
+                                        n_p = zint(ed_pp)
+                                        et_r = ed_type.strip() or str(orig_e.get("entry_type", ""))
+                                        n_desc = ed_desc.strip()
+                                        if et_r not in ("Advance", "Reg Fee", "Registration Charges") and (n_c + n_p > 0 or max(0, n_tot - (n_c + n_p)) > 0):
+                                            n_desc = f"{n_desc} [Adv: ₹{n_c + n_p:,}, Bal: ₹{max(0, n_tot - (n_c + n_p)):,}]"
+                                        res_u = api_call({
+                                            "action": "update_entry",
+                                            "entry_id": eid_r,
+                                            "date": ed_dt.strip() or orig_e.get("date", ""),
+                                            "entry_type": et_r,
+                                            "unit_basis": orig_e.get("unit_basis") or "Fixed",
+                                            "qty_val": 1,
+                                            "rate": n_tot,
+                                            "amount": n_tot,
+                                            "description": n_desc,
+                                            "cash": n_c,
+                                            "phonepe": n_p,
+                                            "staff_name": active_staff,
+                                        }, refresh_cache=(idx_u == len(updated_payloads) - 1))
+                                        if res_u.get("ok"):
+                                            upd_ok += 1
+                                    if upd_ok:
+                                        st.session_state.pop("led_edit_ids", None)
+                                        st.success(f"Saved {upd_ok} edited entry(s)!")
+                                        st.rerun()
                 else:
                     st.caption("No entries yet for this patient.")
 
 # ==============================================================================
-# PAGE 3: ESTIMATE, FINAL BILL (2 TYPES) & BREAK-UP BILL (CONTROLS ABOVE BILL)
+# PAGE 3: ESTIMATE, FINAL BILL (2 TYPES), DUE CLEARANCE & BREAK-UP BILL
 # ==============================================================================
 elif cur_page == "🧾 Final Bill & Break-Up Bill":
     render_back_bar("🧾 Estimate, Final Bill (2 Types) & Break-Up Bill")
@@ -2082,7 +2216,6 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             b_pt = next(p for p in patients if str(p.get("ip_no", "")).strip() == b_ip)
             folder_hint = sanitize_folder_name(b_ip, b_pt.get("patient_name", ""))
 
-            # Discharge Date & Room Days placed ABOVE the bill controls
             top_b1, top_b2, top_b3 = st.columns([1.4, 1.4, 2.2])
             default_dis = parse_ddmmyyyy(b_pt.get("discharge_date", "")) or now_ist().date()
             dis_dt_in = top_b1.date_input("Discharge / Bill Date", value=default_dis, format="DD-MM-YYYY", key="fb_dis_dt")
@@ -2110,15 +2243,87 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 room_map=room_map,
             )
 
+            # Quick Balance / Dues Clearance Section right above Bill Tabs
+            disc_default_v = int(num(b_pt.get("discount", 0)))
+            hosp_due_now = max(0, int(round(mx["hosp_total"])) - disc_default_v - int(round(mx["hosp_advance"])))
+            med_due_now = max(0, int(round(mx["med_balance"])))
+            lab_due_now = max(0, int(round(mx["lab_balance"])))
+            tot_due_now = hosp_due_now + med_due_now + lab_due_now
+
+            with st.expander(
+                f"💰 Clear Remaining Balance / Dues (Hospital Due: ₹{hosp_due_now:,} | Medicine Due: ₹{med_due_now:,} | Lab Due: ₹{lab_due_now:,} | Total Due: ₹{tot_due_now:,})",
+                expanded=(tot_due_now > 0),
+            ):
+                if tot_due_now <= 0:
+                    st.success("✅ All Hospital, Medicine, and Lab balances are completely cleared (Balance Due = ₹0)!")
+                else:
+                    st.caption("Enter the balance amount collected below and click **OK — Clear Balance** so the bill immediately updates to **Balance Due = 0**.")
+                    cl1, cl2, cl3, cl4, cl5 = st.columns([1.3, 1.1, 1.1, 1.1, 1.4])
+                    cl_dept = cl1.selectbox("Clear Due For", ["Hospital", "Medicine", "Lab / Scan"], index=0, key=f"cl_dept_{b_ip}")
+                    def_due_amt = hosp_due_now if cl_dept == "Hospital" else (med_due_now if cl_dept == "Medicine" else lab_due_now)
+                    cl_cash = cl2.text_input("Cash Paid (₹)", value=str(def_due_amt), key=f"cl_cash_{b_ip}_{cl_dept}")
+                    cl_pp = cl3.text_input("PhonePe Paid (₹)", value="0", key=f"cl_pp_{b_ip}_{cl_dept}")
+                    cl_dt = cl4.date_input("Payment Date", value=dis_dt_in, format="DD-MM-YYYY", key=f"cl_dt_{b_ip}")
+                    with cl5:
+                        st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+                        if st.button("✅ OK — Clear Balance", type="primary", use_container_width=True, key=f"btn_clear_due_{b_ip}"):
+                            c_val = zint(cl_cash)
+                            p_val = zint(cl_pp)
+                            if c_val + p_val <= 0:
+                                st.warning("Enter Cash or PhonePe amount greater than 0.")
+                            else:
+                                cl_eid = make_ip_entry_id(b_ip, entries, 0)
+                                note_txt = (
+                                    "Hospital Final Balance Settlement" if cl_dept == "Hospital"
+                                    else ("Medicine Balance Settlement" if cl_dept == "Medicine" else "Lab / Scan Balance Settlement")
+                                )
+                                res_cl = api_call({
+                                    "action": "add_entry",
+                                    "entry_id": cl_eid,
+                                    "custom_entry_id": cl_eid,
+                                    "date": fmt_ddmmyyyy(cl_dt),
+                                    "ip_no": b_ip,
+                                    "patient_name": b_pt["patient_name"],
+                                    "unit_id": b_pt["unit_id"],
+                                    "entry_type": "Advance",
+                                    "description": note_txt,
+                                    "unit_basis": "Fixed",
+                                    "qty_val": 1,
+                                    "rate": 0,
+                                    "amount": 0,
+                                    "cash": c_val,
+                                    "phonepe": p_val,
+                                    "staff_name": active_staff,
+                                }, refresh_cache=True)
+                                if res_cl.get("ok"):
+                                    st.success(f"Cleared ₹{c_val + p_val:,} for {cl_dept}! Bill balance is now updated.")
+                                    st.rerun()
+                                else:
+                                    st.error(res_cl.get("error"))
+
             b_tab_est, b_tab1, b_tab2, b_tab3 = st.tabs([
                 "📋 1. Estimate Bill",
-                "📊 2. Final Bill (Hospital Only / Complete)",
+                "📊 2. Final Bill (Type 1 & Type 2)",
                 "📝 3. Hospital Break-Up Bill (+ Add Rows)",
                 "🏁 4. Discharge & Bed Release",
             ])
 
             with b_tab_est:
                 est_disc = zint(st.text_input("Estimate Discount (₹)", value=str(int(num(b_pt.get("discount", 0)))), key="est_disc"))
+                if b_tx:
+                    with st.expander("📋 View Patient Activities / Transactions Included in Estimate", expanded=False):
+                        tx_disp = []
+                        for tx in b_tx:
+                            tx_disp.append({
+                                "Entry ID": tx.get("entry_id", ""),
+                                "Date": tx.get("date", ""),
+                                "Type": tx.get("entry_type", ""),
+                                "Details": re.sub(r"\s*\[Adv:[^\]]*\]", "", str(tx.get("description", "")).strip()),
+                                "Amount (₹)": int(round(num(tx.get("amount", 0)))),
+                                "Paid (₹)": int(round(num(tx.get("cash", 0)) + num(tx.get("phonepe", 0)))),
+                            })
+                        st.dataframe(pd.DataFrame(tx_disp), use_container_width=True, hide_index=True)
+
                 est_excel_bytes = generate_final_bill_excel(
                     pt_obj=b_pt,
                     mx=mx,
@@ -2155,7 +2360,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 fb_type = fb_c1.radio(
                     "Select Final Bill Type",
                     [
-                        "Type 1: Hospital Charges Only (Excluding Medicine & Lab)",
+                        "Type 1: Hospital Charges Only (Total, Paid & Balance Due)",
                         "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Insurance)",
                     ],
                     horizontal=True,
@@ -2295,7 +2500,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                             st.error(res.get("error"))
 
 # ==============================================================================
-# PAGE 4: EXPENDITURE (WITH LIVE EDIT/SAVE/DELETE TABLE) & OWNER HANDOVER
+# PAGE 4: EXPENDITURE (WITH SEPARATE EDIT / SAVE / DELETE) & OWNER HANDOVER
 # ==============================================================================
 elif cur_page == "💸 Expenditure & Handover":
     render_back_bar("💸 Expenditure & Owner Handover")
@@ -2369,7 +2574,7 @@ elif cur_page == "💸 Expenditure & Handover":
                     st.rerun()
 
     st.divider()
-    st.markdown(f"#### 📋 Expenditure Entries on {ho_dt_str} (Tick Checkboxes to Edit / Save / Delete)")
+    st.markdown(f"#### 📋 Expenditure Entries on {ho_dt_str} (Tick Checkboxes → Edit / Save / Delete)")
     if day_exps:
         exp_table_rows = []
         for ex in day_exps:
@@ -2393,52 +2598,18 @@ elif cur_page == "💸 Expenditure & Handover":
             df_ex_day,
             use_container_width=True,
             hide_index=True,
-            disabled=["Exp ID", "Total (₹)", "Staff"],
+            disabled=["Exp ID", "Date", "Category", "Details", "Cash (₹)", "PhonePe (₹)", "Total (₹)", "Staff"],
             column_config={
                 "Select": st.column_config.CheckboxColumn("Select", default=False),
-                "Cash (₹)": st.column_config.NumberColumn("Cash (₹)", min_value=0, step=1),
-                "PhonePe (₹)": st.column_config.NumberColumn("PhonePe (₹)", min_value=0, step=1),
             },
             key=f"ex_day_editor_{ho_dt_str}_{sel_all_ex_day}",
         )
         checked_ex_day = edited_ex_day[edited_ex_day["Select"] == True]
-        ec1, ec2, _ = st.columns([1.4, 1.4, 3.2])
+        ec1, ec2, _ = st.columns([1.2, 1.2, 3.6])
         with ec1:
-            if st.button("💾 Edit / Save Selected", type="primary", disabled=checked_ex_day.empty, use_container_width=True, key="btn_save_ex_day"):
-                ok_cnt = 0
-                for idx_r, r_ex in checked_ex_day.iterrows():
-                    eid_x = str(r_ex["Exp ID"])
-                    c_x = zint(r_ex["Cash (₹)"])
-                    p_x = zint(r_ex["PhonePe (₹)"])
-                    res_u = api_call({
-                        "action": "update_expense",
-                        "exp_id": eid_x,
-                        "date": str(r_ex["Date"]).strip() or ho_dt_str,
-                        "category": str(r_ex["Category"]).strip(),
-                        "description": str(r_ex["Details"]).strip(),
-                        "cash": c_x,
-                        "phonepe": p_x,
-                        "amount": c_x + p_x,
-                        "staff_name": active_staff,
-                    }, refresh_cache=(idx_r == checked_ex_day.index[-1]))
-                    if res_u.get("ok"):
-                        ok_cnt += 1
-                    else:
-                        api_call({"action": "delete_row", "sheet_name": "IP_Expenses", "ref_id": eid_x, "hard_delete": True})
-                        res_re = api_call({
-                            "action": "add_expense",
-                            "date": str(r_ex["Date"]).strip() or ho_dt_str,
-                            "category": str(r_ex["Category"]).strip(),
-                            "description": str(r_ex["Details"]).strip(),
-                            "cash": c_x,
-                            "phonepe": p_x,
-                            "staff_name": active_staff,
-                        }, refresh_cache=(idx_r == checked_ex_day.index[-1]))
-                        if res_re.get("ok"):
-                            ok_cnt += 1
-                if ok_cnt:
-                    st.success(f"Saved {ok_cnt} expenditure row(s)!")
-                    st.rerun()
+            if st.button("✏️ Edit Selected", type="primary", disabled=checked_ex_day.empty, use_container_width=True, key="btn_open_edit_ex_day"):
+                st.session_state["day_ex_edit_ids"] = list(checked_ex_day["Exp ID"].astype(str))
+                st.rerun()
 
         with ec2:
             if st.button("🗑️ Delete Selected", disabled=checked_ex_day.empty, use_container_width=True, key="btn_del_ex_day"):
@@ -2453,8 +2624,68 @@ elif cur_page == "💸 Expenditure & Handover":
                     if res_d.get("ok"):
                         del_cnt += 1
                 if del_cnt:
+                    st.session_state.pop("day_ex_edit_ids", None)
                     st.success(f"Deleted {del_cnt} expenditure row(s)!")
                     st.rerun()
+
+        day_ex_edit_active = [xid for xid in st.session_state.get("day_ex_edit_ids", []) if any(str(ex.get("exp_id")) == xid for ex in day_exps)]
+        if day_ex_edit_active:
+            with st.container(border=True):
+                st.markdown("#### ✏️ Edit Selected Expenditures")
+                with st.form("form_edit_day_ex"):
+                    ex_payloads = []
+                    for xid in day_ex_edit_active:
+                        orig_x = next(ex for ex in day_exps if str(ex.get("exp_id")) == xid)
+                        st.markdown(f"**Exp ID: `{xid}`**")
+                        x1, x2, x3, x4, x5 = st.columns([1.1, 1.4, 2.0, 1.0, 1.0])
+                        nx_dt = x1.text_input("Date", value=str(orig_x.get("date", "")), key=f"dx_dt_{xid}")
+                        nx_cat = x2.text_input("Category", value=str(orig_x.get("category", "")), key=f"dx_ct_{xid}")
+                        nx_ds = x3.text_input("Details", value=str(orig_x.get("description", "")), key=f"dx_ds_{xid}")
+                        nx_cs = x4.text_input("Cash (₹)", value=str(int(round(num(orig_x.get("cash", 0))))), key=f"dx_cs_{xid}")
+                        nx_pp = x5.text_input("PhonePe (₹)", value=str(int(round(num(orig_x.get("phonepe", 0))))), key=f"dx_pp_{xid}")
+                        ex_payloads.append((xid, nx_dt, nx_cat, nx_ds, nx_cs, nx_pp))
+
+                    xb1, xb2 = st.columns([2, 1])
+                    sv_x = xb1.form_submit_button("💾 Save Edited Expenditures", type="primary", use_container_width=True)
+                    cn_x = xb2.form_submit_button("✖️ Cancel", use_container_width=True)
+                    if cn_x:
+                        st.session_state.pop("day_ex_edit_ids", None)
+                        st.rerun()
+                    if sv_x:
+                        ok_cnt = 0
+                        for idx_u, (xid, nx_dt, nx_cat, nx_ds, nx_cs, nx_pp) in enumerate(ex_payloads):
+                            c_x = zint(nx_cs)
+                            p_x = zint(nx_pp)
+                            res_u = api_call({
+                                "action": "update_expense",
+                                "exp_id": xid,
+                                "date": nx_dt.strip() or ho_dt_str,
+                                "category": nx_cat.strip(),
+                                "description": nx_ds.strip(),
+                                "cash": c_x,
+                                "phonepe": p_x,
+                                "amount": c_x + p_x,
+                                "staff_name": active_staff,
+                            }, refresh_cache=(idx_u == len(ex_payloads) - 1))
+                            if res_u.get("ok"):
+                                ok_cnt += 1
+                            else:
+                                api_call({"action": "delete_row", "sheet_name": "IP_Expenses", "ref_id": xid, "hard_delete": True})
+                                res_re = api_call({
+                                    "action": "add_expense",
+                                    "date": nx_dt.strip() or ho_dt_str,
+                                    "category": nx_cat.strip(),
+                                    "description": nx_ds.strip(),
+                                    "cash": c_x,
+                                    "phonepe": p_x,
+                                    "staff_name": active_staff,
+                                }, refresh_cache=(idx_u == len(ex_payloads) - 1))
+                                if res_re.get("ok"):
+                                    ok_cnt += 1
+                        if ok_cnt:
+                            st.session_state.pop("day_ex_edit_ids", None)
+                            st.success(f"Saved {ok_cnt} expenditure row(s)!")
+                            st.rerun()
     else:
         st.caption(f"No expenditure entries recorded on {ho_dt_str}.")
 
@@ -2480,7 +2711,7 @@ elif cur_page == "💸 Expenditure & Handover":
     st.markdown(f'<a class="wa-btn" href="{wa_url}" target="_blank">📲 Send Handover Report on WhatsApp</a>', unsafe_allow_html=True)
 
 # ==============================================================================
-# PAGE 5: 1-MONTH HISTORY & BULK CHECKBOX EDIT / SAVE / CLEAN DELETE + TARIFFS
+# PAGE 5: 1-MONTH HISTORY — SEPARATE EDIT / SAVE / CLEAN DELETE + TARIFFS
 # ==============================================================================
 elif cur_page == "📂 1-Month History & Edit":
     render_back_bar("📂 1-Month History & Edit / Clean Delete")
@@ -2494,7 +2725,7 @@ elif cur_page == "📂 1-Month History & Edit":
 
     with h_tab1:
         p_1m = [p for p in patients if is_within_1_month(p.get("admit_date", ""))]
-        st.caption(f"Showing {len(p_1m)} patient records from the last 30 days — Tick checkboxes to Edit, Save, or Delete")
+        st.caption(f"Showing {len(p_1m)} patient records from the last 30 days — Tick checkboxes → click **Edit Selected** to modify & Save, or **Delete Selected**")
         if p_1m:
             p_rows = []
             for p in reversed(p_1m):
@@ -2523,44 +2754,16 @@ elif cur_page == "📂 1-Month History & Edit":
                 df_p,
                 use_container_width=True,
                 hide_index=True,
-                disabled=["ip_no", "status"],
+                disabled=[c for c in df_p.columns if c != "Select"],
                 column_config={"Select": st.column_config.CheckboxColumn("Select", default=False)},
                 key=f"hist_p_editor_{sel_all_p}",
             )
             checked_p = edited_p[edited_p["Select"] == True]
-            pc1, pc2, _ = st.columns([1.4, 1.4, 3.2])
+            pc1, pc2, _ = st.columns([1.2, 1.2, 3.6])
             with pc1:
-                if st.button("💾 Edit / Save Selected", type="primary", disabled=checked_p.empty, use_container_width=True, key="btn_hist_p_save"):
-                    saved_p = 0
-                    for idx_r, r_p in checked_p.iterrows():
-                        hip = str(r_p["ip_no"]).strip()
-                        orig_p = next((p for p in p_1m if str(p.get("ip_no")).strip() == hip), {})
-                        if is_date_locked(orig_p.get("admit_date", ""), active_staff, handovers):
-                            st.error(f"🔒 {hip} date is locked by Handover.")
-                            continue
-                        res_u = api_call({
-                            "action": "update_patient",
-                            "ip_no": hip,
-                            "new_ip_no": hip,
-                            "patient_name": str(r_p["patient_name"]).strip(),
-                            "age_sex": str(r_p["age_sex"]).strip(),
-                            "phone": str(r_p["phone"]).strip(),
-                            "address": orig_p.get("address", ""),
-                            "aadhar_no": orig_p.get("aadhar_no", ""),
-                            "unit_id": str(r_p["unit_id"]).strip(),
-                            "doctor_name": str(r_p["doctor_name"]).strip(),
-                            "daily_rate_snapshot": zint(r_p["daily_rate_snapshot"]),
-                            "reg_fee": zint(r_p["reg_fee"]),
-                            "advance_paid": zint(r_p["advance_paid"]),
-                            "diagnosis": "",
-                            "discharge_summary": "",
-                            "staff_name": active_staff,
-                        }, refresh_cache=(idx_r == checked_p.index[-1]))
-                        if res_u.get("ok"):
-                            saved_p += 1
-                    if saved_p:
-                        st.success(f"Updated {saved_p} patient record(s)!")
-                        st.rerun()
+                if st.button("✏️ Edit Selected", type="primary", disabled=checked_p.empty, use_container_width=True, key="btn_hist_p_open_edit"):
+                    st.session_state["hist_p_edit_ids"] = list(checked_p["ip_no"].astype(str))
+                    st.rerun()
 
             with pc2:
                 if st.button("🗑️ Delete Selected", disabled=checked_p.empty, use_container_width=True, key="btn_hist_p_del"):
@@ -2576,12 +2779,73 @@ elif cur_page == "📂 1-Month History & Edit":
                         if res_d.get("ok"):
                             del_p += 1
                     if del_p:
+                        st.session_state.pop("hist_p_edit_ids", None)
                         st.success(f"Deleted {del_p} patient record(s)!")
                         st.rerun()
 
+            hist_p_active = [hip for hip in st.session_state.get("hist_p_edit_ids", []) if any(str(p.get("ip_no")).strip() == hip for p in p_1m)]
+            if hist_p_active:
+                with st.container(border=True):
+                    st.markdown("#### ✏️ Edit Selected Patient Records & Activities")
+                    with st.form("form_hist_p_edit"):
+                        p_payloads = []
+                        for hip in hist_p_active:
+                            orig_p = next(p for p in p_1m if str(p.get("ip_no")).strip() == hip)
+                            st.markdown(f"**IP No: `{hip}`** (Admit: {orig_p.get('admit_date', '')} | Status: {orig_p.get('status', '')})")
+                            ep1, ep2, ep3, ep4 = st.columns([1.8, 1.0, 1.2, 1.4])
+                            np_nm = ep1.text_input("Patient Name", value=str(orig_p.get("patient_name", "")), key=f"hp_nm_{hip}")
+                            np_ag = ep2.text_input("Age / Sex", value=str(orig_p.get("age_sex", "")), key=f"hp_ag_{hip}")
+                            np_ph = ep3.text_input("Phone", value=str(orig_p.get("phone", "")), key=f"hp_ph_{hip}")
+                            np_dr = ep4.text_input("Doctor", value=str(orig_p.get("doctor_name", "")), key=f"hp_dr_{hip}")
+
+                            ep5, ep6, ep7, ep8 = st.columns([1.0, 1.2, 1.2, 1.2])
+                            np_rm = ep5.text_input("Room / Unit", value=str(orig_p.get("unit_id", "")), key=f"hp_rm_{hip}")
+                            np_rt = ep6.text_input("Daily Rate (₹)", value=str(int(round(num(orig_p.get("daily_rate_snapshot", 0))))), key=f"hp_rt_{hip}")
+                            np_rg = ep7.text_input("Reg Fee (₹)", value=str(int(round(num(orig_p.get("reg_fee", 0))))), key=f"hp_rg_{hip}")
+                            np_ad = ep8.text_input("Advance Paid (₹)", value=str(int(round(num(orig_p.get("advance_paid", 0))))), key=f"hp_ad_{hip}")
+                            p_payloads.append((orig_p, np_nm, np_ag, np_ph, np_dr, np_rm, np_rt, np_rg, np_ad))
+
+                        pb1, pb2 = st.columns([2, 1])
+                        sv_p = pb1.form_submit_button("💾 Save Patient Changes", type="primary", use_container_width=True)
+                        cn_p = pb2.form_submit_button("✖️ Cancel", use_container_width=True)
+                        if cn_p:
+                            st.session_state.pop("hist_p_edit_ids", None)
+                            st.rerun()
+                        if sv_p:
+                            saved_p = 0
+                            for idx_u, (orig_p, np_nm, np_ag, np_ph, np_dr, np_rm, np_rt, np_rg, np_ad) in enumerate(p_payloads):
+                                hip = str(orig_p.get("ip_no")).strip()
+                                if is_date_locked(orig_p.get("admit_date", ""), active_staff, handovers):
+                                    st.error(f"🔒 {hip} date is locked by Handover.")
+                                    continue
+                                res_u = api_call({
+                                    "action": "update_patient",
+                                    "ip_no": hip,
+                                    "new_ip_no": hip,
+                                    "patient_name": np_nm.strip(),
+                                    "age_sex": np_ag.strip(),
+                                    "phone": np_ph.strip(),
+                                    "address": orig_p.get("address", ""),
+                                    "aadhar_no": orig_p.get("aadhar_no", ""),
+                                    "unit_id": np_rm.strip(),
+                                    "doctor_name": np_dr.strip(),
+                                    "daily_rate_snapshot": zint(np_rt),
+                                    "reg_fee": zint(np_rg),
+                                    "advance_paid": zint(np_ad),
+                                    "diagnosis": "",
+                                    "discharge_summary": "",
+                                    "staff_name": active_staff,
+                                }, refresh_cache=(idx_u == len(p_payloads) - 1))
+                                if res_u.get("ok"):
+                                    saved_p += 1
+                            if saved_p:
+                                st.session_state.pop("hist_p_edit_ids", None)
+                                st.success(f"Updated {saved_p} patient record(s)!")
+                                st.rerun()
+
     with h_tab2:
         e_1m = [x for x in entries if is_within_1_month(x.get("date", "")) and str(x.get("entry_type", "")).strip().upper() != "DELETED"]
-        st.caption(f"Showing {len(e_1m)} active entries from the last 30 days — Tick checkboxes to Edit, Save, or Delete")
+        st.caption(f"Showing {len(e_1m)} active entries from the last 30 days — Tick checkboxes → click **Edit Selected** to modify & Save, or **Delete Selected**")
         if e_1m:
             e_rows = []
             for x in reversed(e_1m):
@@ -2608,41 +2872,16 @@ elif cur_page == "📂 1-Month History & Edit":
                 df_e,
                 use_container_width=True,
                 hide_index=True,
-                disabled=["entry_id", "ip_no", "patient_name", "staff_name"],
+                disabled=[c for c in df_e.columns if c != "Select"],
                 column_config={"Select": st.column_config.CheckboxColumn("Select", default=False)},
                 key=f"hist_e_editor_{sel_all_e}",
             )
             checked_e = edited_e[edited_e["Select"] == True]
-            ec1, ec2, _ = st.columns([1.4, 1.4, 3.2])
+            ec1, ec2, _ = st.columns([1.2, 1.2, 3.6])
             with ec1:
-                if st.button("💾 Edit / Save Selected", type="primary", disabled=checked_e.empty, use_container_width=True, key="btn_hist_e_save"):
-                    saved_e = 0
-                    for idx_r, r_e in checked_e.iterrows():
-                        heid = str(r_e["entry_id"]).strip()
-                        orig_e = next((x for x in e_1m if str(x.get("entry_id")).strip() == heid), {})
-                        if is_date_locked(orig_e.get("date", ""), active_staff, handovers):
-                            st.error(f"🔒 {heid} date is locked by Handover.")
-                            continue
-                        upd_amt = zint(r_e["amount"])
-                        res_u = api_call({
-                            "action": "update_entry",
-                            "entry_id": heid,
-                            "date": str(r_e["date"]).strip() or orig_e.get("date", ""),
-                            "entry_type": str(r_e["entry_type"]).strip(),
-                            "unit_basis": orig_e.get("unit_basis") or "Fixed",
-                            "qty_val": 1,
-                            "rate": upd_amt,
-                            "amount": upd_amt,
-                            "description": str(r_e["description"]).strip(),
-                            "cash": zint(r_e["cash"]),
-                            "phonepe": zint(r_e["phonepe"]),
-                            "staff_name": active_staff,
-                        }, refresh_cache=(idx_r == checked_e.index[-1]))
-                        if res_u.get("ok"):
-                            saved_e += 1
-                    if saved_e:
-                        st.success(f"Updated {saved_e} entry(s)!")
-                        st.rerun()
+                if st.button("✏️ Edit Selected", type="primary", disabled=checked_e.empty, use_container_width=True, key="btn_hist_e_open_edit"):
+                    st.session_state["hist_e_edit_ids"] = list(checked_e["entry_id"].astype(str))
+                    st.rerun()
 
             with ec2:
                 if st.button("🗑️ Delete Selected", disabled=checked_e.empty, use_container_width=True, key="btn_hist_e_del"):
@@ -2658,13 +2897,67 @@ elif cur_page == "📂 1-Month History & Edit":
                         if res_d.get("ok"):
                             del_e += 1
                     if del_e:
+                        st.session_state.pop("hist_e_edit_ids", None)
                         st.success(f"Deleted {del_e} entry(s)!")
                         st.rerun()
+
+            hist_e_active = [heid for heid in st.session_state.get("hist_e_edit_ids", []) if any(str(x.get("entry_id")).strip() == heid for x in e_1m)]
+            if hist_e_active:
+                with st.container(border=True):
+                    st.markdown("#### ✏️ Edit Selected Entries")
+                    with st.form("form_hist_e_edit"):
+                        e_payloads = []
+                        for heid in hist_e_active:
+                            orig_e = next(x for x in e_1m if str(x.get("entry_id")).strip() == heid)
+                            st.markdown(f"**Entry ID: `{heid}`** — IP: {orig_e.get('ip_no', '')} ({orig_e.get('patient_name', '')})")
+                            ee1, ee2, ee3, ee4, ee5, ee6 = st.columns([1.1, 1.2, 1.8, 1.0, 1.0, 1.0])
+                            ne_dt = ee1.text_input("Date", value=str(orig_e.get("date", "")), key=f"he_dt_{heid}")
+                            ne_tp = ee2.text_input("Type", value=str(orig_e.get("entry_type", "")), key=f"he_tp_{heid}")
+                            ne_ds = ee3.text_input("Details", value=str(orig_e.get("description", "")), key=f"he_ds_{heid}")
+                            ne_am = ee4.text_input("Amount (₹)", value=str(int(round(num(orig_e.get("amount", 0))))), key=f"he_am_{heid}")
+                            ne_cs = ee5.text_input("Cash (₹)", value=str(int(round(num(orig_e.get("cash", 0))))), key=f"he_cs_{heid}")
+                            ne_pp = ee6.text_input("PhonePe (₹)", value=str(int(round(num(orig_e.get("phonepe", 0))))), key=f"he_pp_{heid}")
+                            e_payloads.append((orig_e, ne_dt, ne_tp, ne_ds, ne_am, ne_cs, ne_pp))
+
+                        eb1, eb2 = st.columns([2, 1])
+                        sv_e = eb1.form_submit_button("💾 Save Entry Changes", type="primary", use_container_width=True)
+                        cn_e = eb2.form_submit_button("✖️ Cancel", use_container_width=True)
+                        if cn_e:
+                            st.session_state.pop("hist_e_edit_ids", None)
+                            st.rerun()
+                        if sv_e:
+                            saved_e = 0
+                            for idx_u, (orig_e, ne_dt, ne_tp, ne_ds, ne_am, ne_cs, ne_pp) in enumerate(e_payloads):
+                                heid = str(orig_e.get("entry_id")).strip()
+                                if is_date_locked(orig_e.get("date", ""), active_staff, handovers):
+                                    st.error(f"🔒 {heid} date is locked by Handover.")
+                                    continue
+                                upd_amt = zint(ne_am)
+                                res_u = api_call({
+                                    "action": "update_entry",
+                                    "entry_id": heid,
+                                    "date": ne_dt.strip() or orig_e.get("date", ""),
+                                    "entry_type": ne_tp.strip(),
+                                    "unit_basis": orig_e.get("unit_basis") or "Fixed",
+                                    "qty_val": 1,
+                                    "rate": upd_amt,
+                                    "amount": upd_amt,
+                                    "description": ne_ds.strip(),
+                                    "cash": zint(ne_cs),
+                                    "phonepe": zint(ne_pp),
+                                    "staff_name": active_staff,
+                                }, refresh_cache=(idx_u == len(e_payloads) - 1))
+                                if res_u.get("ok"):
+                                    saved_e += 1
+                            if saved_e:
+                                st.session_state.pop("hist_e_edit_ids", None)
+                                st.success(f"Updated {saved_e} entry(s)!")
+                                st.rerun()
 
     with h_tab3:
         ex_1m = [x for x in expenses if is_within_1_month(x.get("date", ""))]
         ho_1m = [x for x in handovers if is_within_1_month(x.get("date", ""))]
-        st.markdown(f"**Expenses (Last 30 Days — {len(ex_1m)}) — Tick checkboxes to Edit, Save, or Delete**")
+        st.markdown(f"**Expenses (Last 30 Days — {len(ex_1m)}) — Tick checkboxes → Edit / Save / Delete**")
         if ex_1m:
             ex_rows = []
             for x in reversed(ex_1m):
@@ -2688,48 +2981,16 @@ elif cur_page == "📂 1-Month History & Edit":
                 df_ex,
                 use_container_width=True,
                 hide_index=True,
-                disabled=["exp_id", "amount", "staff_name"],
+                disabled=[c for c in df_ex.columns if c != "Select"],
                 column_config={"Select": st.column_config.CheckboxColumn("Select", default=False)},
                 key=f"hist_ex_editor_{sel_all_ex}",
             )
             checked_ex = edited_ex[edited_ex["Select"] == True]
-            exc1, exc2, _ = st.columns([1.4, 1.4, 3.2])
+            exc1, exc2, _ = st.columns([1.2, 1.2, 3.6])
             with exc1:
-                if st.button("💾 Edit / Save Selected", type="primary", disabled=checked_ex.empty, use_container_width=True, key="btn_hist_ex_save"):
-                    saved_ex = 0
-                    for idx_r, r_ex in checked_ex.iterrows():
-                        ex_id = str(r_ex["exp_id"]).strip()
-                        c_v = zint(r_ex["cash"])
-                        p_v = zint(r_ex["phonepe"])
-                        res_u = api_call({
-                            "action": "update_expense",
-                            "exp_id": ex_id,
-                            "date": str(r_ex["date"]).strip(),
-                            "category": str(r_ex["category"]).strip(),
-                            "description": str(r_ex["description"]).strip(),
-                            "cash": c_v,
-                            "phonepe": p_v,
-                            "amount": c_v + p_v,
-                            "staff_name": active_staff,
-                        }, refresh_cache=(idx_r == checked_ex.index[-1]))
-                        if res_u.get("ok"):
-                            saved_ex += 1
-                        else:
-                            api_call({"action": "delete_row", "sheet_name": "IP_Expenses", "ref_id": ex_id, "hard_delete": True})
-                            res_re = api_call({
-                                "action": "add_expense",
-                                "date": str(r_ex["date"]).strip(),
-                                "category": str(r_ex["category"]).strip(),
-                                "description": str(r_ex["description"]).strip(),
-                                "cash": c_v,
-                                "phonepe": p_v,
-                                "staff_name": active_staff,
-                            }, refresh_cache=(idx_r == checked_ex.index[-1]))
-                            if res_re.get("ok"):
-                                saved_ex += 1
-                    if saved_ex:
-                        st.success(f"Updated {saved_ex} expense(s)!")
-                        st.rerun()
+                if st.button("✏️ Edit Selected", type="primary", disabled=checked_ex.empty, use_container_width=True, key="btn_hist_ex_open_edit"):
+                    st.session_state["hist_ex_edit_ids"] = list(checked_ex["exp_id"].astype(str))
+                    st.rerun()
 
             with exc2:
                 if st.button("🗑️ Delete Selected", disabled=checked_ex.empty, use_container_width=True, key="btn_hist_ex_del"):
@@ -2745,8 +3006,68 @@ elif cur_page == "📂 1-Month History & Edit":
                         if res_d.get("ok"):
                             del_ex += 1
                     if del_ex:
+                        st.session_state.pop("hist_ex_edit_ids", None)
                         st.success(f"Deleted {del_ex} expense(s)!")
                         st.rerun()
+
+            hist_ex_active = [exid for exid in st.session_state.get("hist_ex_edit_ids", []) if any(str(x.get("exp_id")).strip() == exid for x in ex_1m)]
+            if hist_ex_active:
+                with st.container(border=True):
+                    st.markdown("#### ✏️ Edit Selected Expenses")
+                    with st.form("form_hist_ex_edit"):
+                        ex_p_list = []
+                        for exid in hist_ex_active:
+                            orig_ex = next(x for x in ex_1m if str(x.get("exp_id")).strip() == exid)
+                            st.markdown(f"**Exp ID: `{exid}`**")
+                            ex1, ex2, ex3, ex4, ex5 = st.columns([1.1, 1.4, 2.0, 1.0, 1.0])
+                            hx_dt = ex1.text_input("Date", value=str(orig_ex.get("date", "")), key=f"hx_dt_{exid}")
+                            hx_ct = ex2.text_input("Category", value=str(orig_ex.get("category", "")), key=f"hx_ct_{exid}")
+                            hx_ds = ex3.text_input("Details", value=str(orig_ex.get("description", "")), key=f"hx_ds_{exid}")
+                            hx_cs = ex4.text_input("Cash (₹)", value=str(int(round(num(orig_ex.get("cash", 0))))), key=f"hx_cs_{exid}")
+                            hx_pp = ex5.text_input("PhonePe (₹)", value=str(int(round(num(orig_ex.get("phonepe", 0))))), key=f"hx_pp_{exid}")
+                            ex_p_list.append((exid, hx_dt, hx_ct, hx_ds, hx_cs, hx_pp))
+
+                        exb1, exb2 = st.columns([2, 1])
+                        sv_hx = exb1.form_submit_button("💾 Save Expense Changes", type="primary", use_container_width=True)
+                        cn_hx = exb2.form_submit_button("✖️ Cancel", use_container_width=True)
+                        if cn_hx:
+                            st.session_state.pop("hist_ex_edit_ids", None)
+                            st.rerun()
+                        if sv_hx:
+                            saved_ex = 0
+                            for idx_u, (ex_id, hx_dt, hx_ct, hx_ds, hx_cs, hx_pp) in enumerate(ex_p_list):
+                                c_v = zint(hx_cs)
+                                p_v = zint(hx_pp)
+                                res_u = api_call({
+                                    "action": "update_expense",
+                                    "exp_id": ex_id,
+                                    "date": hx_dt.strip(),
+                                    "category": hx_ct.strip(),
+                                    "description": hx_ds.strip(),
+                                    "cash": c_v,
+                                    "phonepe": p_v,
+                                    "amount": c_v + p_v,
+                                    "staff_name": active_staff,
+                                }, refresh_cache=(idx_u == len(ex_p_list) - 1))
+                                if res_u.get("ok"):
+                                    saved_ex += 1
+                                else:
+                                    api_call({"action": "delete_row", "sheet_name": "IP_Expenses", "ref_id": ex_id, "hard_delete": True})
+                                    res_re = api_call({
+                                        "action": "add_expense",
+                                        "date": hx_dt.strip(),
+                                        "category": hx_ct.strip(),
+                                        "description": hx_ds.strip(),
+                                        "cash": c_v,
+                                        "phonepe": p_v,
+                                        "staff_name": active_staff,
+                                    }, refresh_cache=(idx_u == len(ex_p_list) - 1))
+                                    if res_re.get("ok"):
+                                        saved_ex += 1
+                            if saved_ex:
+                                st.session_state.pop("hist_ex_edit_ids", None)
+                                st.success(f"Updated {saved_ex} expense(s)!")
+                                st.rerun()
 
         st.divider()
         st.markdown(f"**Owner Handovers (Last 30 Days — {len(ho_1m)})**")
