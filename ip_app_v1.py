@@ -45,7 +45,26 @@ DEFAULT_STAFF_PINS = {
 }
 DOCTOR_LIST = ["Dr K.V.Ram Kumar", "Duty Doctor", "Referral Doctor"]
 
-# Standard date-wise matrix rows matching hospital printed Final Bill (Registration Charges at the very top!)
+# Pen-ticked active running Referral Doctors from hospital sheet (Names only, no phone/amount)
+DEFAULT_REFERRAL_DOCTORS = [
+    "DR RAJ SEKHAR KENNEDY (NEU.PHY)",
+    "DR DEMUDU BABU (NEU.SUR)",
+    "DR PHANI KUMAR (NEPHROLOGIST)",
+    "DR VIKRAM (GASTRO)",
+    "DR RAMANUJAN (GEN.SUR)",
+    "DR KIRAN KUMAR (GEN.SUR)",
+    "DR NAGESWARA (CARDIO)",
+    "DR PRAVEEN (CHEST.PHY)",
+    "DR SATEESH CHANDRA (CHEST.PHY)",
+    "DR NAGA RAJU (PSYC)",
+    "DR PRASANNA KUMAR (PSYC)",
+    "DR RAMAKRISHNA (ENT)",
+    "DR RAJ SEKHAR (URO)",
+    "DR SUNIL ORTHO",
+    "DR VENKATESH (PHY)",
+]
+
+# Standard date-wise matrix rows matching hospital printed Final Bill (Single-line clean labels)
 MATRIX_ROWS = [
     ("REG_FEE", "REGISTRATION CHARGES"),
     ("ROOM", "ROOM CHARGES"),
@@ -265,6 +284,24 @@ def load_data(force: bool = False):
     return st.session_state["ip_data"]
 
 
+def get_referral_doctors_list(rates_list: list) -> list:
+    """Combines DEFAULT_REFERRAL_DOCTORS + any custom REF_DR_* saved in Google Sheets + session state."""
+    docs = list(DEFAULT_REFERRAL_DOCTORS)
+    seen = {d.upper() for d in docs}
+    for r in rates_list:
+        rk = str(r.get("rate_key", "")).strip().upper()
+        lbl = str(r.get("label", "")).strip().upper()
+        if rk.startswith("REF_DR_") and lbl and lbl not in seen:
+            seen.add(lbl)
+            docs.append(lbl)
+    for d in st.session_state.get("custom_ref_doctors", []):
+        du = str(d).strip().upper()
+        if du and du not in seen:
+            seen.add(du)
+            docs.append(du)
+    return docs
+
+
 def get_room_no(r: dict) -> str:
     for k in ("room_no", "unit_id", "Room No", "Room_No", ""):
         v = str(r.get(k, "")).strip()
@@ -362,7 +399,6 @@ def calc_stay_days(admit_ddmmyyyy: str, dis_ddmmyyyy: str) -> float:
 
 
 def clear_transient_slips():
-    """Clears transient receipts/slips & edit popups whenever navigating between pages."""
     for k in [
         "home_adv_slip",
         "print_slip_data",
@@ -449,7 +485,7 @@ def get_room_daily_breakdown(pt_obj: dict, room_map: dict, rate_map: dict) -> tu
 
 
 # ==============================================================================
-# DATE-WISE MATRIX & STRICTLY SEPARATED FINANCIAL ENGINE (HOSP / MED / LAB)
+# DATE-WISE MATRIX & FLEXIBLE DAY/CHARGE ENGINE
 # ==============================================================================
 def build_datewise_matrix(
     pt_obj: dict,
@@ -460,41 +496,53 @@ def build_datewise_matrix(
     rate_map: dict,
     room_map: dict | None = None,
     extra_paid_now: float = 0.0,
+    custom_daily_rates: tuple[float, float, float, float] | None = None,
+    skip_default_days: set[str] | None = None,
 ) -> dict:
+    """
+    - Generates ONLY exact billable dates (never extra empty zero-total date columns!).
+    - Supports custom daily rates (Room, Dr. Ram Kumar, Duty Doctor, Nursing) & skipping default fees on specific dates (e.g. Admission Day Room-Only).
+    - Tracks selected Referral Doctor name(s) cleanly so the bill displays the Referral Doctor's exact name.
+    """
     admit_s = str(pt_obj.get("admit_date", "")).strip()
     d1 = parse_ddmmyyyy(admit_s)
     d2 = parse_ddmmyyyy(dis_d) or d1
 
+    billable_count = max(1, int(round(s_days))) if s_days >= 1 else 1
     date_cols = []
-    if d1 and d2 and d2 >= d1:
-        span = min((d2 - d1).days + 1, 31)
-        for i in range(span):
+    if d1:
+        for i in range(billable_count):
             date_cols.append((d1 + timedelta(days=i)).strftime("%d-%m-%Y"))
     if not date_cols:
         date_cols = [admit_s or today_ddmmyyyy()]
 
+    skip_set = skip_default_days or set()
     shift_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() == "Room Shift"]
-    room_by_date = {dt: 0.0 for dt in date_cols}
 
-    billable_count = max(1, int(round(s_days))) if s_days >= 1 else 1
+    if custom_daily_rates is not None:
+        eff_room_rt, dr_ram_daily, duty_dr_daily, nursing_daily = custom_daily_rates
+    else:
+        eff_room_rt, dr_ram_daily, duty_dr_daily, nursing_daily = get_room_daily_breakdown(pt_obj, room_map or {}, rate_map)
+        if d_rate > 0:
+            eff_room_rt = d_rate
+
+    room_by_date = {dt: 0.0 for dt in date_cols}
     if shift_entries:
         sorted_shifts = sorted(shift_entries, key=lambda x: parse_ddmmyyyy(x.get("date", "")) or datetime.min.date())
-        cur_rt = d_rate
+        cur_rt = eff_room_rt
         shift_map = {}
         for sh in sorted_shifts:
             sdt = str(sh.get("date", "")).strip()
             srt = num(sh.get("rate", 0)) or num(sh.get("amount", 0))
             if sdt and srt > 0:
                 shift_map[sdt] = srt
-        for idx, dt in enumerate(date_cols):
+        for dt in date_cols:
             if dt in shift_map:
                 cur_rt = shift_map[dt]
-            if idx < billable_count:
-                room_by_date[dt] = cur_rt if s_days >= 1 else round(cur_rt * s_days)
+            room_by_date[dt] = cur_rt if s_days >= 1 else round(cur_rt * s_days)
     else:
-        for idx, dt in enumerate(date_cols):
-            if idx < billable_count:
-                room_by_date[dt] = d_rate if s_days >= 1 else round(d_rate * s_days)
+        for dt in date_cols:
+            room_by_date[dt] = eff_room_rt if s_days >= 1 else round(eff_room_rt * s_days)
 
     for x in tx_list:
         if str(x.get("entry_type", "")).strip() == "Half Day Room":
@@ -506,7 +554,7 @@ def build_datewise_matrix(
 
     matrix = {rk: {dt: 0.0 for dt in date_cols} for rk, _ in MATRIX_ROWS}
 
-    # Registration Charges: placed on Day 1 (first column, top row above Room Charges)
+    # Registration Charges on Day 1
     reg_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() in ("Reg Fee", "Registration Charges")]
     reg_from_tx = sum(num(x.get("amount", 0)) or (num(x.get("cash", 0)) + num(x.get("phonepe", 0))) for x in reg_entries)
     reg_v = max(num(pt_obj.get("reg_fee", 0)), reg_from_tx)
@@ -516,21 +564,22 @@ def build_datewise_matrix(
     for dt, val in room_by_date.items():
         matrix["ROOM"][dt] = val
 
-    _, dr_ram_daily, duty_dr_daily, nursing_daily = get_room_daily_breakdown(pt_obj, room_map or {}, rate_map)
-    for idx, dt in enumerate(date_cols):
-        if idx < billable_count:
-            if dr_ram_daily > 0:
-                matrix["DR_RAM"][dt] += dr_ram_daily if s_days >= 1 else round(dr_ram_daily * s_days)
-            if duty_dr_daily > 0:
-                matrix["DUTY_DR"][dt] += duty_dr_daily if s_days >= 1 else round(duty_dr_daily * s_days)
-            if nursing_daily > 0:
-                matrix["NURSING"][dt] += nursing_daily if s_days >= 1 else round(nursing_daily * s_days)
+    for dt in date_cols:
+        if dt in skip_set:
+            continue
+        if dr_ram_daily > 0:
+            matrix["DR_RAM"][dt] += dr_ram_daily if s_days >= 1 else round(dr_ram_daily * s_days)
+        if duty_dr_daily > 0:
+            matrix["DUTY_DR"][dt] += duty_dr_daily if s_days >= 1 else round(duty_dr_daily * s_days)
+        if nursing_daily > 0:
+            matrix["NURSING"][dt] += nursing_daily if s_days >= 1 else round(nursing_daily * s_days)
 
     med_total = 0.0
     med_adv = 0.0
     lab_total = 0.0
     lab_adv = 0.0
     lab_items_detail = []
+    referral_doc_names = []
 
     non_charge_types = ("Reg Fee", "Registration Charges", "Advance", "Part Payment", "Final Settlement", "Room Shift", "Half Day Room")
 
@@ -573,6 +622,10 @@ def build_datewise_matrix(
             matrix["OT"][dt] += amt
         elif "referral" in et_low:
             matrix["REFERRAL"][dt] += amt
+            if clean_desc and clean_desc.upper() not in ("REFERRAL DR", "REFERRAL DOCTOR", "REFERRAL DOCTOR CHARGES"):
+                dr_clean = clean_desc.split("|")[0].strip().upper()
+                if dr_clean and dr_clean not in referral_doc_names:
+                    referral_doc_names.append(dr_clean)
         elif "duty" in et_low:
             matrix["DUTY_DR"][dt] += amt
         elif "ram" in et_low or "doctor" in et_low:
@@ -584,16 +637,25 @@ def build_datewise_matrix(
         else:
             matrix["OTHERS"][dt] += amt
 
+    # Sort date columns chronologically & prune trailing empty zero-total date columns
+    date_cols = sorted(date_cols, key=lambda s: parse_ddmmyyyy(s) or datetime.max.date())
+    while len(date_cols) > 1 and sum(matrix[rk][date_cols[-1]] for rk, _ in MATRIX_ROWS) == 0:
+        last_dt = date_cols.pop()
+        for rk in matrix:
+            matrix[rk].pop(last_dt, None)
+
     active_rows = []
     for rk, rlabel in MATRIX_ROWS:
         row_sum = sum(matrix[rk].values())
         if row_sum > 0:
-            active_rows.append((rk, rlabel, matrix[rk], row_sum))
+            disp_lbl = rlabel
+            if rk == "REFERRAL" and referral_doc_names:
+                disp_lbl = f"REFERRAL DR ({', '.join(referral_doc_names)})"
+            active_rows.append((rk, disp_lbl, matrix[rk], row_sum))
 
     col_totals = {dt: sum(r[2][dt] for r in active_rows) for dt in date_cols}
     hosp_total = sum(r[3] for r in active_rows)
 
-    # Strictly separate Hospital Advance from Medicine Advance & Lab Advance
     reg_paid = sum(num(x.get("cash")) + num(x.get("phonepe")) for x in reg_entries) if reg_entries else reg_v
 
     adv_entries = [x for x in tx_list if str(x.get("entry_type", "")).strip() == "Advance"]
@@ -642,6 +704,7 @@ def build_datewise_matrix(
         "lab_adv": lab_adv,
         "lab_balance": lab_balance,
         "lab_items_detail": lab_items_detail,
+        "referral_doc_names": referral_doc_names,
         "grand_total": grand_total,
         "grand_advance": grand_advance,
         "grand_balance": grand_balance,
@@ -650,7 +713,7 @@ def build_datewise_matrix(
 
 
 # ==============================================================================
-# PRINTABLE HTML TEMPLATES (ESTIMATE, FINAL BILL TYPE 1 & TYPE 2, BREAK-UP)
+# PRINTABLE HTML TEMPLATES (SINGLE-LINE LABELS, NO EMPTY COLUMNS, CLEAN CLOSE)
 # ==============================================================================
 def build_advance_receipt_html(adv_data: dict) -> str:
     tot_v = int(round(num(adv_data.get("total", 0))))
@@ -677,12 +740,10 @@ def build_final_bill_html(
     auth_staff: str = "",
 ) -> str:
     room_disp = format_room_display(pt_obj, base_room_rate)
-    date_cols = mx["date_cols"]
-    display_cols = list(date_cols)
-    while len(display_cols) < 5:
-        display_cols.append("")
+    # Use ONLY the actual active date columns — NO blank padded columns!
+    display_cols = list(mx["date_cols"])
 
-    th_dates = "".join(f"<th class='c'>{fmt_short_dot(dt) if dt else '&nbsp;'}</th>" for dt in display_cols)
+    th_dates = "".join(f"<th class='c'>{fmt_short_dot(dt)}</th>" for dt in display_cols)
 
     non_zero_rows = [r for r in mx["active_rows"] if r[3] > 0]
     body_rows = ""
@@ -693,66 +754,79 @@ def build_final_bill_html(
                 tds += f"<td class='c'>{int(round(dmap[dt])):,}</td>"
             else:
                 tds += "<td class='c'>&nbsp;</td>"
-        body_rows += f"<tr><td><strong>{rlabel}</strong></td>{tds}<td class='r'><strong>{int(round(rsum)):,}</strong></td></tr>"
+        body_rows += f"<tr><td class='lbl-col'><strong>{rlabel}</strong></td>{tds}<td class='r'><strong>{int(round(rsum)):,}</strong></td></tr>"
 
     col_tot_tds = "".join(
-        f"<th class='c'>{int(round(mx['col_totals'][dt])):,}</th>" if dt else "<th class='c'>&nbsp;</th>"
+        f"<th class='c'>{int(round(mx['col_totals'][dt])):,}</th>"
         for dt in display_cols
     )
     hosp_tot_v = int(round(mx["hosp_total"]))
     hosp_adv_v = int(round(mx["hosp_advance"]))
     disc_v = int(round(max(0.0, disc_a)))
     hosp_net_v = max(0, hosp_tot_v - disc_v)
-    hosp_bal_v = hosp_net_v - hosp_adv_v
+    hosp_bal_v = max(0, hosp_net_v - hosp_adv_v)
 
     med_tot_v = int(round(mx["med_total"]))
     med_adv_v = int(round(mx["med_adv"]))
-    med_bal_v = int(round(mx["med_balance"]))
+    med_bal_v = max(0, med_tot_v - med_adv_v)
 
     lab_tot_v = int(round(mx["lab_total"]))
     lab_adv_v = int(round(mx["lab_adv"]))
-    lab_bal_v = int(round(mx["lab_balance"]))
+    lab_bal_v = max(0, lab_tot_v - lab_adv_v)
 
     col_span_mid = len(display_cols)
 
     disc_tr = ""
     if disc_v > 0:
-        disc_tr = f"<tr><td><strong>DOCTOR DISCOUNT</strong></td><td colspan='{col_span_mid}'></td><td class='r'><strong>- {disc_v:,}</strong></td></tr>"
+        disc_tr = f"<tr><td class='lbl-col'><strong>DOCTOR DISCOUNT</strong></td><td colspan='{col_span_mid}'></td><td class='r'><strong>- {disc_v:,}</strong></td></tr>"
 
     title_badge = "ESTIMATE BILL" if bill_mode == "ESTIMATE" else "FINAL BILL"
     now_str = now_ist()
 
     if bill_mode == "HOSPITAL_ONLY":
-        summary_html = f"""
-          <tr>
-            <td><strong>HOSPITAL TOTAL AMOUNT</strong></td>
-            <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
-              {amount_to_words_inr(hosp_net_v)}
-            </td>
-            <td class="r"><strong>{hosp_net_v:,}</strong></td>
-          </tr>
-          <tr>
-            <td><strong>TOTAL PAID AMOUNT</strong></td>
-            <td class="r"><strong>{hosp_adv_v:,}</strong></td>
-          </tr>
-          <tr>
-            <td><strong>BALANCE DUE</strong></td>
-            <td class="r"><strong>{hosp_bal_v:,}</strong></td>
-          </tr>
-          <tr>
-            <th colspan="{col_span_mid + 1}">NET HOSPITAL PAYABLE AMOUNT</th>
-            <th class="r">{hosp_net_v:,}</th>
-          </tr>
-          <tr>
-            <th colspan="{col_span_mid + 1}">NET HOSPITAL BALANCE DUE</th>
-            <th class="r">{hosp_bal_v:,}</th>
-          </tr>
-          <tr>
-            <td colspan="{col_span_mid + 2}" style="text-align:right;padding:12px 10px;">
-              <strong>AUTHORIZED:</strong> {str(auth_staff or 'K.SHARON').upper()}
-            </td>
-          </tr>
-        """
+        if hosp_bal_v == 0:
+            # Clean closed bill: Total Hospital Charges + Total Amount Paid only (no zero due rows!)
+            summary_html = f"""
+              <tr>
+                <td class="lbl-col"><strong>HOSPITAL TOTAL AMOUNT</strong></td>
+                <td colspan="{col_span_mid}" rowspan="2" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
+                  {amount_to_words_inr(hosp_net_v)}
+                </td>
+                <td class="r"><strong>{hosp_net_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td class="lbl-col"><strong>TOTAL PAID AMOUNT</strong></td>
+                <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td colspan="{col_span_mid + 2}" style="text-align:right;padding:12px 10px;">
+                  <strong>AUTHORIZED:</strong> {str(auth_staff or 'K.SHARON').upper()}
+                </td>
+              </tr>
+            """
+        else:
+            summary_html = f"""
+              <tr>
+                <td class="lbl-col"><strong>HOSPITAL TOTAL AMOUNT</strong></td>
+                <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
+                  {amount_to_words_inr(hosp_net_v)}
+                </td>
+                <td class="r"><strong>{hosp_net_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td class="lbl-col"><strong>TOTAL PAID AMOUNT</strong></td>
+                <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td class="lbl-col"><strong>BALANCE DUE</strong></td>
+                <td class="r"><strong>{hosp_bal_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td colspan="{col_span_mid + 2}" style="text-align:right;padding:12px 10px;">
+                  <strong>AUTHORIZED:</strong> {str(auth_staff or 'K.SHARON').upper()}
+                </td>
+              </tr>
+            """
     else:
         grand_tot_v = hosp_net_v + med_tot_v + lab_tot_v
         grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
@@ -767,46 +841,89 @@ def build_final_bill_html(
         lab_paid_lbl = "LAB ADVANCE AMOUNT" if bill_mode == "ESTIMATE" else "LAB PAID AMOUNT"
         lab_bal_lbl = "LAB BALANCE AMOUNT" if bill_mode == "ESTIMATE" else "LAB DUE"
 
-        med_block = ""
-        if med_tot_v > 0 or med_adv_v > 0:
-            med_block = f"""
-              <tr><td><strong>MEDICINE TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="3"></td><td class="r"><strong>{med_tot_v:,}</strong></td></tr>
-              <tr><td><strong>{med_paid_lbl}</strong></td><td class="r"><strong>{med_adv_v:,}</strong></td></tr>
-              <tr><td><strong>{med_bal_lbl}</strong></td><td class="r"><strong>{med_bal_v:,}</strong></td></tr>
+        # Hospital section
+        if hosp_bal_v == 0 and bill_mode != "ESTIMATE":
+            hosp_block = f"""
+              <tr>
+                <td class="lbl-col"><strong>HOSPITAL TOTAL AMOUNT</strong></td>
+                <td colspan="{col_span_mid}" rowspan="2" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
+                  {amount_to_words_inr(grand_tot_v)}
+                </td>
+                <td class="r"><strong>{hosp_net_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td class="lbl-col"><strong>{hosp_paid_lbl}</strong></td>
+                <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+              </tr>
             """
-        lab_block = ""
-        if lab_tot_v > 0 or lab_adv_v > 0:
-            lab_block = f"""
-              <tr><td><strong>LAB TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="3"></td><td class="r"><strong>{lab_tot_v:,}</strong></td></tr>
-              <tr><td><strong>{lab_paid_lbl}</strong></td><td class="r"><strong>{lab_adv_v:,}</strong></td></tr>
-              <tr><td><strong>{lab_bal_lbl}</strong></td><td class="r"><strong>{lab_bal_v:,}</strong></td></tr>
+        else:
+            hosp_block = f"""
+              <tr>
+                <td class="lbl-col"><strong>HOSPITAL TOTAL AMOUNT</strong></td>
+                <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
+                  {amount_to_words_inr(grand_tot_v)}
+                </td>
+                <td class="r"><strong>{hosp_net_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td class="lbl-col"><strong>{hosp_paid_lbl}</strong></td>
+                <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td class="lbl-col"><strong>{hosp_bal_lbl}</strong></td>
+                <td class="r"><strong>{hosp_bal_v:,}</strong></td>
+              </tr>
             """
 
-        bot_rows = [f"<td><strong>HOSPITAL AMOUNT</strong></td><td colspan='{col_span_mid}' rowspan='4' style='vertical-align:bottom;text-align:center;padding-bottom:8px;'><strong>AUTHORIZED</strong><br/>{str(auth_staff or 'K.SHARON').upper()}</td><td class='r'>{hosp_net_v:,}</td>"]
+        med_block = ""
+        if med_tot_v > 0 or med_adv_v > 0:
+            if med_bal_v == 0 and bill_mode != "ESTIMATE":
+                med_block = f"""
+                  <tr><td class="lbl-col"><strong>MEDICINE TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="2"></td><td class="r"><strong>{med_tot_v:,}</strong></td></tr>
+                  <tr><td class="lbl-col"><strong>{med_paid_lbl}</strong></td><td class="r"><strong>{med_adv_v:,}</strong></td></tr>
+                """
+            else:
+                med_block = f"""
+                  <tr><td class="lbl-col"><strong>MEDICINE TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="3"></td><td class="r"><strong>{med_tot_v:,}</strong></td></tr>
+                  <tr><td class="lbl-col"><strong>{med_paid_lbl}</strong></td><td class="r"><strong>{med_adv_v:,}</strong></td></tr>
+                  <tr><td class="lbl-col"><strong>{med_bal_lbl}</strong></td><td class="r"><strong>{med_bal_v:,}</strong></td></tr>
+                """
+
+        lab_block = ""
+        if lab_tot_v > 0 or lab_adv_v > 0:
+            if lab_bal_v == 0 and bill_mode != "ESTIMATE":
+                lab_block = f"""
+                  <tr><td class="lbl-col"><strong>LAB TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="2"></td><td class="r"><strong>{lab_tot_v:,}</strong></td></tr>
+                  <tr><td class="lbl-col"><strong>{lab_paid_lbl}</strong></td><td class="r"><strong>{lab_adv_v:,}</strong></td></tr>
+                """
+            else:
+                lab_block = f"""
+                  <tr><td class="lbl-col"><strong>LAB TOTAL AMOUNT</strong></td><td colspan="{col_span_mid}" rowspan="3"></td><td class="r"><strong>{lab_tot_v:,}</strong></td></tr>
+                  <tr><td class="lbl-col"><strong>{lab_paid_lbl}</strong></td><td class="r"><strong>{lab_adv_v:,}</strong></td></tr>
+                  <tr><td class="lbl-col"><strong>{lab_bal_lbl}</strong></td><td class="r"><strong>{lab_bal_v:,}</strong></td></tr>
+                """
+
+        grand_bal_row = ""
+        if grand_bal_v > 0 or bill_mode == "ESTIMATE":
+            grand_bal_row = f"""
+              <tr>
+                <th colspan="{col_span_mid + 1}">TOTAL BALANCE AMOUNT : (HOSPITAL, MEDICINE, LAB)</th>
+                <th class="r">{grand_bal_v:,}</th>
+              </tr>
+            """
+
+        bot_rows = [f"<td class='lbl-col'><strong>HOSPITAL AMOUNT</strong></td><td colspan='{col_span_mid}' rowspan='4' style='vertical-align:bottom;text-align:center;padding-bottom:8px;'><strong>AUTHORIZED</strong><br/>{str(auth_staff or 'K.SHARON').upper()}</td><td class='r'>{hosp_net_v:,}</td>"]
         if med_tot_v > 0:
-            bot_rows.append(f"<td><strong>MEDICINE AMOUNT</strong></td><td class='r'>{med_tot_v:,}</td>")
+            bot_rows.append(f"<td class='lbl-col'><strong>MEDICINE AMOUNT</strong></td><td class='r'>{med_tot_v:,}</td>")
         if lab_tot_v > 0:
-            bot_rows.append(f"<td><strong>LAB AMOUNT</strong></td><td class='r'>{lab_tot_v:,}</td>")
-        bot_rows.append(f"<th>TOTAL BALANCE DUE</th><th class='r'>{grand_bal_v:,}</th>")
+            bot_rows.append(f"<td class='lbl-col'><strong>LAB AMOUNT</strong></td><td class='r'>{lab_tot_v:,}</td>")
+        if grand_bal_v > 0 or bill_mode == "ESTIMATE":
+            bot_rows.append(f"<th>TOTAL BALANCE DUE</th><th class='r'>{grand_bal_v:,}</th>")
         bot_rows[0] = bot_rows[0].replace("rowspan='4'", f"rowspan='{len(bot_rows)}'")
         bot_html = "".join(f"<tr>{r}</tr>" for r in bot_rows)
 
         summary_html = f"""
-          <tr>
-            <td><strong>HOSPITAL TOTAL AMOUNT</strong></td>
-            <td colspan="{col_span_mid}" rowspan="3" style="vertical-align:middle;text-align:center;font-size:11.5px;color:#111827;font-weight:700;">
-              {amount_to_words_inr(grand_tot_v)}
-            </td>
-            <td class="r"><strong>{hosp_net_v:,}</strong></td>
-          </tr>
-          <tr>
-            <td><strong>{hosp_paid_lbl}</strong></td>
-            <td class="r"><strong>{hosp_adv_v:,}</strong></td>
-          </tr>
-          <tr>
-            <td><strong>{hosp_bal_lbl}</strong></td>
-            <td class="r"><strong>{hosp_bal_v:,}</strong></td>
-          </tr>
+          {hosp_block}
           {med_block}
           {lab_block}
           <tr>
@@ -817,10 +934,7 @@ def build_final_bill_html(
             <th colspan="{col_span_mid + 1}">TOTAL PAID AMOUNT : (HOSPITAL, MEDICINE, LAB)</th>
             <th class="r">{grand_paid_v:,}</th>
           </tr>
-          <tr>
-            <th colspan="{col_span_mid + 1}">TOTAL BALANCE AMOUNT : (HOSPITAL, MEDICINE, LAB)</th>
-            <th class="r">{grand_bal_v:,}</th>
-          </tr>
+          {grand_bal_row}
           {bot_html}
         """
 
@@ -841,13 +955,13 @@ def build_final_bill_html(
 
     <table class="matrix-tbl">
       <tr>
-        <th style="width:30%;">DATE</th>
+        <th class="lbl-col">DATE</th>
         {th_dates}
-        <th class="r" style="width:12%;">TOTAL</th>
+        <th class="r" style="width:11%;">TOTAL</th>
       </tr>
       {body_rows}
       <tr>
-        <th>TOTAL</th>
+        <th class="lbl-col">TOTAL</th>
         {col_tot_tds}
         <th class="r">{hosp_tot_v:,}</th>
       </tr>
@@ -948,19 +1062,20 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
       body {{ font-family: Arial, sans-serif; color: #111827; background: #ffffff; margin: 0; padding: 10px; }}
       .no-print {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; background: #dbeafe; padding: 8px 12px; border-radius: 6px; border: 1px solid #93c5fd; }}
       .print-btn {{ background: #1d4ed8; color: #fff; border: none; padding: 7px 14px; border-radius: 5px; font-weight: 700; cursor: pointer; }}
-      .sheet {{ border: 1.5px solid #111827; padding: 14px 16px; max-width: 820px; margin: auto; background: #fff; }}
+      .sheet {{ border: 1.5px solid #111827; padding: 14px 16px; max-width: 860px; margin: auto; background: #fff; }}
       .lh-spacer {{ height: 60mm; width: 100%; border-bottom: 1px dashed #cbd5e1; margin-bottom: 8px; box-sizing: border-box; }}
       .hdr {{ display: flex; align-items: center; justify-content: center; text-align: center; gap: 14px; border-bottom: 1.5px solid #111827; padding-bottom: 8px; margin-bottom: 8px; }}
       .hdr-title {{ font-size: 22px; font-weight: 800; color: #111827; letter-spacing: 0.4px; }}
       .hdr-sub {{ font-size: 11.5px; color: #1f2937; margin-top: 2px; line-height: 1.35; }}
       .doc-badge {{ text-align: center; font-weight: 800; font-size: 15px; border: 1px solid #111827; padding: 5px; margin-bottom: 8px; letter-spacing: 0.5px; }}
-      table {{ width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }}
+      table {{ width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }}
       th, td {{ border: 1px solid #111827; padding: 4px 6px; text-align: left; color: #111827; }}
       th {{ background: #f1f5f9; font-weight: 700; }}
+      .lbl-col {{ white-space: nowrap; width: 28%; font-size: 11px; }}
       .meta-tbl td {{ border: none; padding: 3px 4px; font-size: 12px; }}
       .meta-tbl {{ border: 1px solid #111827; margin-bottom: 8px; }}
-      .r {{ text-align: right; }}
-      .c {{ text-align: center; }}
+      .r {{ text-align: right; white-space: nowrap; }}
+      .c {{ text-align: center; white-space: nowrap; }}
       .sig {{ display: flex; justify-content: space-between; margin-top: 32px; font-size: 12.5px; font-weight: 700; }}
       @page {{
         size: auto;
@@ -1016,8 +1131,6 @@ def generate_final_bill_excel(
     f_reg = Font(name="Calibri", size=10, bold=False)
 
     date_cols = list(mx["date_cols"])
-    while len(date_cols) < 5:
-        date_cols.append("")
     last_col_idx = len(date_cols) + 2
 
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last_col_idx)
@@ -1029,18 +1142,18 @@ def generate_final_bill_excel(
     ws.cell(2, 1).alignment = Alignment(horizontal="center", vertical="center")
 
     ws.cell(3, 1, f"NAME: {str(pt_obj.get('patient_name', '')).upper()}").font = f_bold
-    ws.cell(3, 3, f"AGE/SEX: {str(pt_obj.get('age_sex', '')).upper()}").font = f_bold
-    ws.cell(3, last_col_idx - 1, f"IPNO: {pt_obj.get('ip_no', '')}").font = f_bold
+    ws.cell(3, 2, f"AGE/SEX: {str(pt_obj.get('age_sex', '')).upper()}").font = f_bold
+    ws.cell(3, last_col_idx, f"IPNO: {pt_obj.get('ip_no', '')}").font = f_bold
 
     ws.cell(4, 1, f"DATE OF ADMISSION: {fmt_ordinal_date(pt_obj.get('admit_date', ''))}").font = f_bold
-    ws.cell(4, 3, f"ROOM NO: {pt_obj.get('unit_id', '')}").font = f_bold
-    ws.cell(4, last_col_idx - 1, f"DATE OF DISCHARGE: {fmt_ordinal_date(dis_d)}").font = f_bold
+    ws.cell(4, 2, f"ROOM NO: {pt_obj.get('unit_id', '')}").font = f_bold
+    ws.cell(4, last_col_idx, f"DATE OF DISCHARGE: {fmt_ordinal_date(dis_d)}").font = f_bold
 
     r_idx = 6
     ws.cell(r_idx, 1, "DATE").font = f_bold
     ws.cell(r_idx, 1).fill = hdr_fill
     for i, dt in enumerate(date_cols):
-        c = ws.cell(r_idx, i + 2, fmt_short_dot(dt) if dt else "")
+        c = ws.cell(r_idx, i + 2, fmt_short_dot(dt))
         c.font = f_bold
         c.fill = hdr_fill
         c.alignment = Alignment(horizontal="center")
@@ -1057,11 +1170,11 @@ def generate_final_bill_excel(
         r_idx += 1
         ws.cell(r_idx, 1, rlabel).font = f_bold
         for i, dt in enumerate(date_cols):
-            val = round(dmap.get(dt, 0)) if dt else None
-            cell = ws.cell(r_idx, i + 2, val if (val and val > 0) else None)
+            val = round(dmap.get(dt, 0))
+            cell = ws.cell(r_idx, i + 2, val if val > 0 else None)
             cell.font = f_reg
             cell.alignment = Alignment(horizontal="center")
-            if val and val > 0:
+            if val > 0:
                 cell.number_format = "#,##0"
         c_end = ws.cell(r_idx, last_col_idx, round(rsum))
         c_end.font = f_bold
@@ -1073,12 +1186,11 @@ def generate_final_bill_excel(
     ws.cell(r_idx, 1, "TOTAL").font = f_bold
     ws.cell(r_idx, 1).fill = tot_fill
     for i, dt in enumerate(date_cols):
-        c = ws.cell(r_idx, i + 2, round(mx["col_totals"][dt]) if dt else None)
+        c = ws.cell(r_idx, i + 2, round(mx["col_totals"][dt]))
         c.font = f_bold
         c.fill = tot_fill
         c.alignment = Alignment(horizontal="center")
-        if dt:
-            c.number_format = "#,##0"
+        c.number_format = "#,##0"
     c_htot = ws.cell(r_idx, last_col_idx, round(mx["hosp_total"]))
     c_htot.font = f_bold
     c_htot.fill = tot_fill
@@ -1090,56 +1202,53 @@ def generate_final_bill_excel(
     hosp_adv_v = round(mx["hosp_advance"])
     disc_v = round(max(0.0, disc_a))
     hosp_net_v = max(0, hosp_tot_v - disc_v)
-    hosp_bal_v = hosp_net_v - hosp_adv_v
+    hosp_bal_v = max(0, hosp_net_v - hosp_adv_v)
 
     med_tot_v = round(mx["med_total"])
     med_adv_v = round(mx["med_adv"])
-    med_bal_v = round(mx["med_balance"])
+    med_bal_v = max(0, med_tot_v - med_adv_v)
 
     lab_tot_v = round(mx["lab_total"])
     lab_adv_v = round(mx["lab_adv"])
-    lab_bal_v = round(mx["lab_balance"])
+    lab_bal_v = max(0, lab_tot_v - lab_adv_v)
 
     if hospital_only:
         summary_blocks = [
             ("HOSPITAL TOTAL AMOUNT", hosp_net_v),
             ("TOTAL PAID AMOUNT", hosp_adv_v),
-            ("BALANCE DUE", hosp_bal_v),
-            ("NET HOSPITAL PAYABLE AMOUNT", hosp_net_v),
-            ("NET HOSPITAL BALANCE DUE", hosp_bal_v),
         ]
+        if hosp_bal_v > 0:
+            summary_blocks.append(("BALANCE DUE", hosp_bal_v))
     else:
         grand_tot_v = hosp_net_v + med_tot_v + lab_tot_v
         grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
         grand_bal_v = hosp_bal_v + med_bal_v + lab_bal_v
         summary_blocks = [
             ("HOSPITAL TOTAL AMOUNT", hosp_net_v),
-            ("HOSPITAL PAID / ADVANCE AMOUNT", hosp_adv_v),
-            ("HOSPITAL BALANCE / DUE", hosp_bal_v),
+            ("HOSPITAL PAID AMOUNT", hosp_adv_v),
         ]
+        if hosp_bal_v > 0:
+            summary_blocks.append(("HOSPITAL DUE", hosp_bal_v))
         if med_tot_v > 0 or med_adv_v > 0:
             summary_blocks.extend([
                 ("MEDICINE TOTAL AMOUNT", med_tot_v),
-                ("MEDICINE PAID / ADVANCE AMOUNT", med_adv_v),
-                ("MEDICINE BALANCE / DUE", med_bal_v),
+                ("MEDICINE PAID AMOUNT", med_adv_v),
             ])
+            if med_bal_v > 0:
+                summary_blocks.append(("MEDICINE DUE", med_bal_v))
         if lab_tot_v > 0 or lab_adv_v > 0:
             summary_blocks.extend([
                 ("LAB TOTAL AMOUNT", lab_tot_v),
-                ("LAB PAID / ADVANCE AMOUNT", lab_adv_v),
-                ("LAB BALANCE / DUE", lab_bal_v),
+                ("LAB PAID AMOUNT", lab_adv_v),
             ])
+            if lab_bal_v > 0:
+                summary_blocks.append(("LAB DUE", lab_bal_v))
         summary_blocks.extend([
             ("TOTAL AMOUNT : (HOSPITAL, MEDICINE, LAB)", grand_tot_v),
             ("TOTAL PAID AMOUNT : (HOSPITAL, MEDICINE, LAB)", grand_paid_v),
-            ("TOTAL BALANCE AMOUNT : (HOSPITAL, MEDICINE, LAB)", grand_bal_v),
-            ("HOSPITAL AMOUNT", hosp_net_v),
         ])
-        if med_tot_v > 0:
-            summary_blocks.append(("MEDICINE AMOUNT", med_tot_v))
-        if lab_tot_v > 0:
-            summary_blocks.append(("LAB AMOUNT", lab_tot_v))
-        summary_blocks.append(("TOTAL BALANCE DUE", grand_bal_v))
+        if grand_bal_v > 0:
+            summary_blocks.append(("TOTAL BALANCE AMOUNT : (HOSPITAL, MEDICINE, LAB)", grand_bal_v))
 
     if disc_v > 0:
         summary_blocks.insert(0, ("DOCTOR DISCOUNT", -disc_v))
@@ -1160,9 +1269,9 @@ def generate_final_bill_excel(
     r_idx += 1
     now_str = now_ist()
     ws.cell(r_idx, 1, f"PRINTED DATE: {now_str.strftime('%d.%m.%Y')} | TIME: {now_str.strftime('%I:%M %p')}").font = f_reg
-    ws.cell(r_idx, last_col_idx - 1, f"AUTHORIZED: {str(auth_staff).upper()}").font = f_bold
+    ws.cell(r_idx, last_col_idx, f"AUTHORIZED: {str(auth_staff).upper()}").font = f_bold
 
-    ws.column_dimensions["A"].width = 34
+    ws.column_dimensions["A"].width = 38
     for col_i in range(2, last_col_idx):
         col_letter = openpyxl.utils.get_column_letter(col_i)
         ws.column_dimensions[col_letter].width = 13
@@ -1256,7 +1365,7 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     return buf.getvalue()
 
 
-# ---------------- ADAPTIVE DARK / LIGHT CSS (CLEAN BORDERS & CONSISTENT LOOK) ----------------
+# ---------------- ADAPTIVE DARK / LIGHT CSS ----------------
 st.markdown(
     """
     <style>
@@ -1410,20 +1519,21 @@ for def_r in DEFAULT_COMMON_RATES:
     if def_r["rate_key"] not in rate_map:
         rate_map[def_r["rate_key"]] = float(def_r["amount"])
 
+referral_doctors = get_referral_doctors_list(rates)
 room_map = {get_room_no(r): r for r in rooms}
 room_rate_map = {get_room_no(r): num(r.get("daily_rate", 0)) for r in rooms}
 admitted_pts = [p for p in patients if str(p.get("status", "")).strip() == "Admitted"]
 cur_page = st.session_state["nav_page"]
 
 # ==============================================================================
-# PAGE 1: HOME — IP SEARCH (PATIENT SUMMARY + EDIT + ESTIMATE) + QUICK ADVANCE
+# PAGE 1: HOME — QUICK ADMISSION / SEARCH / QUICK ADVANCE / BED BOARD
 # ==============================================================================
 if cur_page == "🏠 Home":
     sr_c1, sr_c2, sr_c3 = st.columns([2.2, 2.6, 1.4])
     ip_search_q = sr_c1.text_input(
         "🔍 Search Patient by IP Number / Name",
         value="",
-        placeholder="e.g., 573/26 or Chiranjeevi",
+        placeholder="e.g., 587/26 or Jagannadha",
         key="home_ip_search",
     ).strip()
 
@@ -1616,7 +1726,7 @@ if cur_page == "🏠 Home":
                     use_container_width=True,
                     key=f"dl_home_est_xlsx_{picked_ip}",
                 )
-                he2.info(f"Save inside patient folder **`{home_folder_hint}`** (Zero-value rows are automatically excluded).")
+                he2.info(f"Save inside patient folder **`{home_folder_hint}`** (Zero-value rows & empty dates excluded).")
 
                 est_html = build_final_bill_html(
                     pt_obj=picked_pt,
@@ -1628,6 +1738,143 @@ if cur_page == "🏠 Home":
                     auth_staff=active_staff,
                 )
                 render_print_html(f"Estimate Bill — {picked_ip}", est_html, logo_b64, letterhead_mode=True)
+
+    # New IP Admission placed right above Floor-Wise Rooms so reception staff don't have to scroll down every time
+    with st.expander("➕ New IP Admission (Click to Admit Patient)", expanded=True):
+        vacant_rooms = [
+            r for r in rooms
+            if str(r.get("status", "")).strip() != "Occupied" or get_room_no(r) == "OT"
+        ]
+        room_options = ["Select"] + [
+            f"{get_room_no(r)} | {r.get('floor')} | {clean_category(r.get('category'))} (₹{int(num(r.get('daily_rate')))}/day)"
+            for r in vacant_rooms
+        ]
+
+        admit_fk = st.session_state.get("admit_form_seq", 0)
+        with st.form(f"admit_form_{admit_fk}"):
+            a0, a1, a2, a3 = st.columns([1.3, 2, 1, 1.5])
+            custom_ip_no = a0.text_input("IP Number *", value="", placeholder="e.g., 588/26")
+            pt_name = a1.text_input("Patient Name *", value="", placeholder="Enter patient full name")
+            age_sex = a2.text_input("Age / Sex *", value="", placeholder="45 / M")
+            phone = a3.text_input("Mobile Number", value="", placeholder="9876543210")
+
+            ad1, ad2 = st.columns([2.5, 1.5])
+            pt_address = ad1.text_input("Patient Address", value="", placeholder="Door No, Street, Village / City")
+            pt_aadhar = ad2.text_input("Aadhar Number", value="", placeholder="12-digit Aadhar Number")
+
+            b0, b1, b2, b3 = st.columns([1.5, 2.3, 1.2, 1.1])
+            doc_name = b0.selectbox("Consulting Doctor", ["Select"] + DOCTOR_LIST, index=0)
+            sel_room_lbl = b1.selectbox("Select Vacant Room / Bed *", room_options, index=0)
+            admit_dt = b2.date_input("Admit Date", value=now_ist().date(), format="DD-MM-YYYY")
+            reg_mode = b3.selectbox("Reg Fee Mode", ["Select", "Cash", "PhonePe"], index=0)
+
+            ac_col, c1, c2, c3, c4 = st.columns([1.35, 1.0, 1.2, 1.2, 1.25])
+            single_ac_req = ac_col.checkbox("Single Room AC (+₹500)", value=False)
+            reg_amt = c1.text_input("Reg Fee (₹)", value="", placeholder="0")
+            adv_cash = c2.text_input("Advance Cash (₹)", value="", placeholder="0")
+            adv_phonepe = c3.text_input("Advance PhonePe (₹)", value="", placeholder="0")
+            override_rate = c4.text_input("Custom Room Rate/Day (₹)", value="", placeholder="0")
+
+            if st.form_submit_button("✅ Save Admission", type="primary", use_container_width=True):
+                clean_ip = custom_ip_no.strip()
+                clean_ph = phone.strip()
+                clean_aa = pt_aadhar.strip().replace(" ", "")
+                dup_ip = any(str(p.get("ip_no", "")).strip().lower() == clean_ip.lower() for p in patients)
+                if not pt_name.strip() or not clean_ip or sel_room_lbl == "Select" or doc_name == "Select":
+                    st.warning("IP Number, Patient Name, Doctor, and Room / Bed are required.")
+                elif dup_ip:
+                    st.error(f"IP Number '{clean_ip}' already exists. Please enter a unique IP Number.")
+                elif clean_ph and (not clean_ph.isdigit() or len(clean_ph) != 10):
+                    st.warning("Mobile Number must be 10 digits.")
+                elif clean_aa and (not clean_aa.isdigit() or len(clean_aa) != 12):
+                    st.warning("Aadhar Number must be 12 digits.")
+                else:
+                    unit_id = sel_room_lbl.split("|")[0].strip()
+                    rm_obj = next((r for r in rooms if get_room_no(r) == unit_id), {})
+                    base_rt = int(num(rm_obj.get("daily_rate", 0)))
+                    cat_low = str(rm_obj.get("category", "")).lower()
+                    is_single = "single" in cat_low
+                    is_deluxe = "deluxe" in cat_low
+                    c_rt = zint(override_rate)
+                    ac_selected = bool(is_deluxe or (single_ac_req and is_single))
+                    if c_rt == 0 and base_rt > 0:
+                        c_rt = base_rt + (500 if (single_ac_req and is_single) else 0)
+                    r_fee = zint(reg_amt) if str(reg_amt).strip() else 0
+                    a_cash = zint(adv_cash)
+                    a_pp = zint(adv_phonepe)
+                    chosen_reg_mode = "PhonePe" if reg_mode == "PhonePe" else "Cash"
+                    if is_deluxe:
+                        room_cat_tag = "Deluxe Room (A/C)"
+                    elif ac_selected and is_single:
+                        room_cat_tag = "Single Room (A/C)"
+                    else:
+                        room_cat_tag = clean_category(rm_obj.get("category", ""))
+
+                    res = api_call({
+                        "action": "admit_patient",
+                        "ip_no": clean_ip,
+                        "reg_entry_id": f"{clean_ip}-01",
+                        "adv_entry_id": f"{clean_ip}-02",
+                        "admit_date": fmt_ddmmyyyy(admit_dt),
+                        "patient_name": pt_name.strip(),
+                        "age_sex": age_sex.strip(),
+                        "phone": clean_ph,
+                        "address": pt_address.strip(),
+                        "aadhar_no": clean_aa,
+                        "doctor_name": doc_name,
+                        "unit_id": unit_id,
+                        "room_category": room_cat_tag,
+                        "is_ac": ac_selected,
+                        "daily_rate": c_rt,
+                        "reg_fee": r_fee,
+                        "reg_cash": r_fee if (r_fee > 0 and chosen_reg_mode == "Cash") else 0,
+                        "reg_phonepe": r_fee if (r_fee > 0 and chosen_reg_mode == "PhonePe") else 0,
+                        "adv_cash": a_cash,
+                        "adv_phonepe": a_pp,
+                        "staff_name": active_staff,
+                    }, refresh_cache=True)
+                    if res.get("ok"):
+                        st.session_state["admit_form_seq"] = admit_fk + 1
+                        st.session_state["print_slip_data"] = {
+                            "ip_no": res["ip_no"],
+                            "admit_date": fmt_ddmmyyyy(admit_dt),
+                            "patient_name": pt_name.strip(),
+                            "age_sex": age_sex.strip(),
+                            "phone": clean_ph,
+                            "address": pt_address.strip(),
+                            "aadhar_no": clean_aa,
+                            "doctor_name": doc_name,
+                            "unit_id": unit_id,
+                            "room_category": room_cat_tag,
+                            "is_ac": ac_selected,
+                            "reg_fee": r_fee,
+                            "advance": a_cash + a_pp,
+                        }
+                        st.success(f"Admitted! IP Number: **{res['ip_no']}** (Room {unit_id})")
+                        st.rerun()
+                    else:
+                        st.error(res.get("error"))
+
+    if "print_slip_data" in st.session_state:
+        s = st.session_state["print_slip_data"]
+        sl1, sl2 = st.columns([4, 1])
+        sl1.success(f"Admission Slip Ready for **{s['ip_no']} — {s['patient_name']}**")
+        if sl2.button("⬅️ Back / Close Slip", type="primary", use_container_width=True, key="btn_close_admit_slip"):
+            del st.session_state["print_slip_data"]
+            st.rerun()
+        room_lbl = format_room_display(s, room_rate_map.get(str(s.get("unit_id", "")).strip(), 0.0))
+        body = f"""
+        <div class="doc-badge">IN-PATIENT ADMISSION SLIP</div>
+        <table>
+          <tr><th>IP Number</th><td><strong>{s['ip_no']}</strong></td><th>Admit Date</th><td><strong>{s['admit_date']}</strong></td></tr>
+          <tr><th>Patient Name</th><td>{s['patient_name']}</td><th>Age / Sex</th><td>{s['age_sex']}</td></tr>
+          <tr><th>Room / Bed</th><td><strong>{room_lbl}</strong></td><th>Phone</th><td>{s['phone']}</td></tr>
+          <tr><th>Aadhar Number</th><td>{s.get('aadhar_no') or '-'}</td><th>Doctor</th><td>{s['doctor_name']}</td></tr>
+          <tr><th>Address</th><td colspan="3">{s.get('address') or '-'}</td></tr>
+          <tr><th>Reg Fee Paid</th><td>₹{int(s['reg_fee']):,}</td><th>Advance Paid</th><td><strong>₹{int(s['advance']):,}</strong></td></tr>
+        </table>
+        """
+        render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64)
 
     st.divider()
     st.subheader("Floor-Wise Rooms & Beds")
@@ -1668,148 +1915,11 @@ if cur_page == "🏠 Home":
                     unsafe_allow_html=True,
                 )
 
-    st.divider()
-    st.subheader("➕ New IP Admission")
-    vacant_rooms = [
-        r for r in rooms
-        if str(r.get("status", "")).strip() != "Occupied" or get_room_no(r) == "OT"
-    ]
-    room_options = ["Select"] + [
-        f"{get_room_no(r)} | {r.get('floor')} | {clean_category(r.get('category'))} (₹{int(num(r.get('daily_rate')))}/day)"
-        for r in vacant_rooms
-    ]
-
-    admit_fk = st.session_state.get("admit_form_seq", 0)
-    with st.form(f"admit_form_{admit_fk}"):
-        a0, a1, a2, a3 = st.columns([1.3, 2, 1, 1.5])
-        custom_ip_no = a0.text_input("IP Number *", value="", placeholder="e.g., 574/26")
-        pt_name = a1.text_input("Patient Name *", value="", placeholder="Enter patient full name")
-        age_sex = a2.text_input("Age / Sex *", value="", placeholder="45 / M")
-        phone = a3.text_input("Mobile Number", value="", placeholder="9876543210")
-
-        ad1, ad2 = st.columns([2.5, 1.5])
-        pt_address = ad1.text_input("Patient Address", value="", placeholder="Door No, Street, Village / City")
-        pt_aadhar = ad2.text_input("Aadhar Number", value="", placeholder="12-digit Aadhar Number")
-
-        b0, b1, b2, b3 = st.columns([1.5, 2.3, 1.2, 1.1])
-        doc_name = b0.selectbox("Consulting Doctor", ["Select"] + DOCTOR_LIST, index=0)
-        sel_room_lbl = b1.selectbox("Select Vacant Room / Bed *", room_options, index=0)
-        admit_dt = b2.date_input("Admit Date", value=now_ist().date(), format="DD-MM-YYYY")
-        reg_mode = b3.selectbox("Reg Fee Mode", ["Select", "Cash", "PhonePe"], index=0)
-
-        ac_col, c1, c2, c3, c4 = st.columns([1.35, 1.0, 1.2, 1.2, 1.25])
-        single_ac_req = ac_col.checkbox("Single Room AC (+₹500)", value=False)
-        reg_amt = c1.text_input("Reg Fee (₹)", value="", placeholder="0")
-        adv_cash = c2.text_input("Advance Cash (₹)", value="", placeholder="0")
-        adv_phonepe = c3.text_input("Advance PhonePe (₹)", value="", placeholder="0")
-        override_rate = c4.text_input("Custom Room Rate/Day (₹)", value="", placeholder="0")
-
-        if st.form_submit_button("✅ Save Admission", use_container_width=True):
-            clean_ip = custom_ip_no.strip()
-            clean_ph = phone.strip()
-            clean_aa = pt_aadhar.strip().replace(" ", "")
-            dup_ip = any(str(p.get("ip_no", "")).strip().lower() == clean_ip.lower() for p in patients)
-            if not pt_name.strip() or not clean_ip or sel_room_lbl == "Select" or doc_name == "Select":
-                st.warning("IP Number, Patient Name, Doctor, and Room / Bed are required.")
-            elif dup_ip:
-                st.error(f"IP Number '{clean_ip}' already exists. Please enter a unique IP Number.")
-            elif clean_ph and (not clean_ph.isdigit() or len(clean_ph) != 10):
-                st.warning("Mobile Number must be 10 digits.")
-            elif clean_aa and (not clean_aa.isdigit() or len(clean_aa) != 12):
-                st.warning("Aadhar Number must be 12 digits.")
-            else:
-                unit_id = sel_room_lbl.split("|")[0].strip()
-                rm_obj = next((r for r in rooms if get_room_no(r) == unit_id), {})
-                base_rt = int(num(rm_obj.get("daily_rate", 0)))
-                cat_low = str(rm_obj.get("category", "")).lower()
-                is_single = "single" in cat_low
-                is_deluxe = "deluxe" in cat_low
-                c_rt = zint(override_rate)
-                ac_selected = bool(is_deluxe or (single_ac_req and is_single))
-                if c_rt == 0 and base_rt > 0:
-                    c_rt = base_rt + (500 if (single_ac_req and is_single) else 0)
-                r_fee = zint(reg_amt) if str(reg_amt).strip() else 0
-                a_cash = zint(adv_cash)
-                a_pp = zint(adv_phonepe)
-                chosen_reg_mode = "PhonePe" if reg_mode == "PhonePe" else "Cash"
-                if is_deluxe:
-                    room_cat_tag = "Deluxe Room (A/C)"
-                elif ac_selected and is_single:
-                    room_cat_tag = "Single Room (A/C)"
-                else:
-                    room_cat_tag = clean_category(rm_obj.get("category", ""))
-
-                res = api_call({
-                    "action": "admit_patient",
-                    "ip_no": clean_ip,
-                    "reg_entry_id": f"{clean_ip}-01",
-                    "adv_entry_id": f"{clean_ip}-02",
-                    "admit_date": fmt_ddmmyyyy(admit_dt),
-                    "patient_name": pt_name.strip(),
-                    "age_sex": age_sex.strip(),
-                    "phone": clean_ph,
-                    "address": pt_address.strip(),
-                    "aadhar_no": clean_aa,
-                    "doctor_name": doc_name,
-                    "unit_id": unit_id,
-                    "room_category": room_cat_tag,
-                    "is_ac": ac_selected,
-                    "daily_rate": c_rt,
-                    "reg_fee": r_fee,
-                    "reg_cash": r_fee if (r_fee > 0 and chosen_reg_mode == "Cash") else 0,
-                    "reg_phonepe": r_fee if (r_fee > 0 and chosen_reg_mode == "PhonePe") else 0,
-                    "adv_cash": a_cash,
-                    "adv_phonepe": a_pp,
-                    "staff_name": active_staff,
-                }, refresh_cache=True)
-                if res.get("ok"):
-                    st.session_state["admit_form_seq"] = admit_fk + 1
-                    st.session_state["print_slip_data"] = {
-                        "ip_no": res["ip_no"],
-                        "admit_date": fmt_ddmmyyyy(admit_dt),
-                        "patient_name": pt_name.strip(),
-                        "age_sex": age_sex.strip(),
-                        "phone": clean_ph,
-                        "address": pt_address.strip(),
-                        "aadhar_no": clean_aa,
-                        "doctor_name": doc_name,
-                        "unit_id": unit_id,
-                        "room_category": room_cat_tag,
-                        "is_ac": ac_selected,
-                        "reg_fee": r_fee,
-                        "advance": a_cash + a_pp,
-                    }
-                    st.success(f"Admitted! IP Number: **{res['ip_no']}** (Room {unit_id})")
-                    st.rerun()
-                else:
-                    st.error(res.get("error"))
-
-    if "print_slip_data" in st.session_state:
-        s = st.session_state["print_slip_data"]
-        sl1, sl2 = st.columns([4, 1])
-        sl1.success(f"Admission Slip Ready for **{s['ip_no']} — {s['patient_name']}**")
-        if sl2.button("⬅️ Back / Close Slip", type="primary", use_container_width=True, key="btn_close_admit_slip"):
-            del st.session_state["print_slip_data"]
-            st.rerun()
-        room_lbl = format_room_display(s, room_rate_map.get(str(s.get("unit_id", "")).strip(), 0.0))
-        body = f"""
-        <div class="doc-badge">IN-PATIENT ADMISSION SLIP</div>
-        <table>
-          <tr><th>IP Number</th><td><strong>{s['ip_no']}</strong></td><th>Admit Date</th><td><strong>{s['admit_date']}</strong></td></tr>
-          <tr><th>Patient Name</th><td>{s['patient_name']}</td><th>Age / Sex</th><td>{s['age_sex']}</td></tr>
-          <tr><th>Room / Bed</th><td><strong>{room_lbl}</strong></td><th>Phone</th><td>{s['phone']}</td></tr>
-          <tr><th>Aadhar Number</th><td>{s.get('aadhar_no') or '-'}</td><th>Doctor</th><td>{s['doctor_name']}</td></tr>
-          <tr><th>Address</th><td colspan="3">{s.get('address') or '-'}</td></tr>
-          <tr><th>Reg Fee Paid</th><td>₹{int(s['reg_fee']):,}</td><th>Advance Paid</th><td><strong>₹{int(s['advance']):,}</strong></td></tr>
-        </table>
-        """
-        render_print_html(f"Admission Slip — {s['ip_no']}", body, logo_b64)
-
 # ==============================================================================
-# PAGE 2: DAILY CHARGES, ROOM SHIFT & SEPARATE EDIT / SAVE / DELETE WORKFLOW
+# PAGE 2: DAILY CHARGES (WITH REFERRAL DOCTOR DROPDOWN + ADD DOCTOR) & ROOM SHIFT
 # ==============================================================================
 elif cur_page == "💉 Daily Charges & Room Shift":
-    render_back_bar("💉 Daily Charges, Advance & Room / AC Shift")
+    render_back_bar("💉 Daily Charges, Referral Doctors & Room / AC Shift")
     if not admitted_pts:
         st.info("No admitted patients found.")
     else:
@@ -1928,7 +2038,37 @@ elif cur_page == "💉 Daily Charges & Room Shift":
             else:
                 for chg in selected_types:
                     st.markdown(f"**{chg}**")
-                    if chg == "Advance":
+                    if chg == "Referral Dr":
+                        # Referral Doctor dropdown + Quick Add New Referral Doctor right here!
+                        ref_opts = ["Select Referral Doctor"] + referral_doctors + ["➕ Add New Referral Doctor..."]
+                        rd1, rd2, rd3, rd4, rd5 = st.columns([2.2, 1.0, 1.0, 1.0, 1.2])
+                        sel_ref_dr = rd1.selectbox("Select Referral Doctor Name *", ref_opts, index=0, key=f"ref_dr_sel_{entry_fk}")
+                        custom_new_dr_name = ""
+                        if sel_ref_dr == "➕ Add New Referral Doctor...":
+                            custom_new_dr_name = rd1.text_input(
+                                "New Doctor Name (e.g., DR ANIL (PHY))",
+                                value="",
+                                placeholder="Type new doctor name & specialty",
+                                key=f"new_ref_dr_in_{entry_fk}",
+                            ).strip().upper()
+                        rf_tot_s = rd2.text_input("Fee Amount (₹)", value="", placeholder="800", key=f"tot_{entry_fk}_{chg}")
+                        rf_cash_s = rd3.text_input("Cash Paid (₹)", value="", placeholder="0", key=f"cash_{entry_fk}_{chg}")
+                        rf_pp_s = rd4.text_input("PhonePe Paid (₹)", value="", placeholder="0", key=f"pp_{entry_fk}_{chg}")
+                        rf_note = rd5.text_input("Visit Note", value="", placeholder="Visit / Consult", key=f"n_{entry_fk}_{chg}")
+
+                        chosen_dr_final = custom_new_dr_name if sel_ref_dr == "➕ Add New Referral Doctor..." else (
+                            "" if sel_ref_dr == "Select Referral Doctor" else sel_ref_dr
+                        )
+                        rf_tot_v = zint(rf_tot_s)
+                        rf_adv_v = zint(rf_cash_s) + zint(rf_pp_s)
+                        rf_bal_v = max(0, rf_tot_v - rf_adv_v)
+                        total_cash_auto += zint(rf_cash_s)
+                        total_pp_auto += zint(rf_pp_s)
+                        desc_str = chosen_dr_final
+                        if rf_note.strip():
+                            desc_str = f"{chosen_dr_final} | {rf_note.strip()}" if chosen_dr_final else rf_note.strip()
+                        per_charge_rows.append((chg, rf_tot_v, zint(rf_cash_s), zint(rf_pp_s), rf_bal_v, desc_str, custom_new_dr_name))
+                    elif chg == "Advance":
                         a1, a2, a3, a4, a5 = st.columns([1.0, 1.0, 1.0, 1.2, 1.8])
                         adv_c_s = a1.text_input("Cash Advance (₹)", value="", placeholder="0", key=f"advc_{entry_fk}_{chg}")
                         adv_p_s = a2.text_input("PhonePe Advance (₹)", value="", placeholder="0", key=f"advp_{entry_fk}_{chg}")
@@ -1941,7 +2081,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         full_adv_note = c_note.strip() or f"{adv_for} Advance"
                         if adv_for != "Hospital" and adv_for.lower() not in full_adv_note.lower():
                             full_adv_note = f"{adv_for} Advance - {full_adv_note}"
-                        per_charge_rows.append((chg, adv_tot_v, zint(adv_c_s), zint(adv_p_s), 0, full_adv_note))
+                        per_charge_rows.append((chg, adv_tot_v, zint(adv_c_s), zint(adv_p_s), 0, full_adv_note, ""))
                     elif chg == "Registration Fee":
                         rg1, rg2, rg3, rg4 = st.columns([1.1, 1.1, 1.1, 2.2])
                         rg_tot_s = rg1.text_input("Registration Charges (₹)", value="", placeholder="0", key=f"tot_{entry_fk}_{chg}")
@@ -1951,7 +2091,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         rg_tot_v = zint(rg_tot_s) or (zint(rg_cash_s) + zint(rg_pp_s))
                         total_cash_auto += zint(rg_cash_s)
                         total_pp_auto += zint(rg_pp_s)
-                        per_charge_rows.append((chg, rg_tot_v, zint(rg_cash_s), zint(rg_pp_s), max(0, rg_tot_v - zint(rg_cash_s) - zint(rg_pp_s)), rg_note.strip() or "Registration Charges"))
+                        per_charge_rows.append((chg, rg_tot_v, zint(rg_cash_s), zint(rg_pp_s), max(0, rg_tot_v - zint(rg_cash_s) - zint(rg_pp_s)), rg_note.strip() or "Registration Charges", ""))
                     else:
                         r1, r2, r3, r4, r5 = st.columns([1.0, 1.0, 1.0, 1.0, 1.8])
                         c_tot_s = r1.text_input("Total Amount (₹)", value="", placeholder="0", key=f"tot_{entry_fk}_{chg}")
@@ -1964,7 +2104,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         c_note = r5.text_input("Details / Notes", value="", placeholder=f"Enter {chg} details", key=f"n_{entry_fk}_{chg}")
                         total_cash_auto += zint(c_cash_s)
                         total_pp_auto += zint(c_pp_s)
-                        per_charge_rows.append((chg, tot_v, zint(c_cash_s), zint(c_pp_s), bal_v, c_note.strip()))
+                        per_charge_rows.append((chg, tot_v, zint(c_cash_s), zint(c_pp_s), bal_v, c_note.strip(), ""))
 
                 st.info(
                     f"**Auto Payment Summary:** Total Cash = **₹{total_cash_auto:,}** | "
@@ -1972,84 +2112,101 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                 )
 
                 if st.button("💾 Save Charges", type="primary", use_container_width=True, key=f"save_chg_btn_{entry_fk}"):
-                    saved_count = 0
-                    total_bill_saved = 0
-                    last_err = ""
+                    missing_ref = any(chg == "Referral Dr" and not str(c_note).strip() for chg, _, _, _, _, c_note, _ in per_charge_rows)
+                    if missing_ref:
+                        st.warning("Please select or enter the Referral Doctor Name before saving.")
+                    else:
+                        saved_count = 0
+                        total_bill_saved = 0
+                        last_err = ""
 
-                    for idx, (chg, tot_v, cash_v, pp_v, bal_v, c_note) in enumerate(per_charge_rows):
-                        adv_v = cash_v + pp_v
-                        is_adv = chg == "Advance"
-                        is_reg = chg == "Registration Fee"
-                        bill_amt = 0 if is_adv else tot_v
-                        custom_eid = make_ip_entry_id(cur_pt["ip_no"], entries, idx)
-                        note_full = c_note or chg
-                        if not is_adv and not is_reg and (adv_v > 0 or bal_v > 0):
-                            note_full = f"{note_full} [Adv: ₹{adv_v:,}, Bal: ₹{bal_v:,}]"
-
-                        res = api_call(
-                            {
-                                "action": "add_entry",
-                                "entry_id": custom_eid,
-                                "custom_entry_id": custom_eid,
-                                "date": fmt_ddmmyyyy(e_dt),
-                                "ip_no": cur_pt["ip_no"],
-                                "patient_name": cur_pt["patient_name"],
-                                "unit_id": cur_pt["unit_id"],
-                                "entry_type": "Reg Fee" if is_reg else chg,
-                                "description": note_full,
-                                "unit_basis": "Fixed",
-                                "qty_val": 1,
-                                "rate": bill_amt,
-                                "amount": bill_amt,
-                                "cash": cash_v,
-                                "phonepe": pp_v,
-                                "staff_name": active_staff,
-                            },
-                            refresh_cache=(idx == len(per_charge_rows) - 1 and not is_reg),
-                        )
-                        if res.get("ok"):
-                            saved_count += 1
-                            total_bill_saved += bill_amt
-                            if is_reg and tot_v > 0:
-                                new_reg_total = int(round(num(cur_pt.get("reg_fee", 0)))) + tot_v
+                        for idx, (chg, tot_v, cash_v, pp_v, bal_v, c_note, new_dr_to_save) in enumerate(per_charge_rows):
+                            if new_dr_to_save:
+                                custom_list = list(st.session_state.get("custom_ref_doctors", []))
+                                if new_dr_to_save not in custom_list:
+                                    custom_list.append(new_dr_to_save)
+                                    st.session_state["custom_ref_doctors"] = custom_list
+                                safe_rk = "REF_DR_" + re.sub(r"[^A-Z0-9]+", "_", new_dr_to_save).strip("_")[:28]
                                 api_call({
-                                    "action": "update_patient",
-                                    "ip_no": cur_pt["ip_no"],
-                                    "new_ip_no": cur_pt["ip_no"],
-                                    "patient_name": cur_pt["patient_name"],
-                                    "age_sex": cur_pt.get("age_sex", ""),
-                                    "phone": cur_pt.get("phone", ""),
-                                    "address": cur_pt.get("address", ""),
-                                    "aadhar_no": cur_pt.get("aadhar_no", ""),
-                                    "unit_id": cur_pt.get("unit_id", ""),
-                                    "room_category": cur_pt.get("room_category", ""),
-                                    "doctor_name": cur_pt.get("doctor_name", ""),
-                                    "daily_rate_snapshot": zint(cur_pt.get("daily_rate_snapshot", 0)),
-                                    "reg_fee": new_reg_total,
-                                    "advance_paid": zint(cur_pt.get("advance_paid", 0)),
-                                    "staff_name": active_staff,
-                                }, refresh_cache=True)
-                            if is_adv and adv_v > 0:
-                                st.session_state["p2_adv_slip"] = {
+                                    "action": "update_rate",
+                                    "rate_key": safe_rk,
+                                    "label": new_dr_to_save,
+                                    "amount": tot_v,
+                                })
+
+                            adv_v = cash_v + pp_v
+                            is_adv = chg == "Advance"
+                            is_reg = chg == "Registration Fee"
+                            bill_amt = 0 if is_adv else tot_v
+                            custom_eid = make_ip_entry_id(cur_pt["ip_no"], entries, idx)
+                            note_full = c_note or chg
+                            if not is_adv and not is_reg and (adv_v > 0 or bal_v > 0):
+                                note_full = f"{note_full} [Adv: ₹{adv_v:,}, Bal: ₹{bal_v:,}]"
+
+                            res = api_call(
+                                {
+                                    "action": "add_entry",
                                     "entry_id": custom_eid,
+                                    "custom_entry_id": custom_eid,
                                     "date": fmt_ddmmyyyy(e_dt),
                                     "ip_no": cur_pt["ip_no"],
-                                    "unit_id": cur_pt["unit_id"],
                                     "patient_name": cur_pt["patient_name"],
+                                    "unit_id": cur_pt["unit_id"],
+                                    "entry_type": "Reg Fee" if is_reg else chg,
+                                    "description": note_full,
+                                    "unit_basis": "Fixed",
+                                    "qty_val": 1,
+                                    "rate": bill_amt,
+                                    "amount": bill_amt,
                                     "cash": cash_v,
                                     "phonepe": pp_v,
-                                    "total": adv_v,
-                                    "notes": c_note or "Hospital Advance",
-                                }
-                        else:
-                            last_err = res.get("error", "Save failed")
+                                    "staff_name": active_staff,
+                                },
+                                refresh_cache=(idx == len(per_charge_rows) - 1 and not is_reg),
+                            )
+                            if res.get("ok"):
+                                saved_count += 1
+                                total_bill_saved += bill_amt
+                                if is_reg and tot_v > 0:
+                                    new_reg_total = int(round(num(cur_pt.get("reg_fee", 0)))) + tot_v
+                                    api_call({
+                                        "action": "update_patient",
+                                        "ip_no": cur_pt["ip_no"],
+                                        "new_ip_no": cur_pt["ip_no"],
+                                        "patient_name": cur_pt["patient_name"],
+                                        "age_sex": cur_pt.get("age_sex", ""),
+                                        "phone": cur_pt.get("phone", ""),
+                                        "address": cur_pt.get("address", ""),
+                                        "aadhar_no": cur_pt.get("aadhar_no", ""),
+                                        "unit_id": cur_pt.get("unit_id", ""),
+                                        "room_category": cur_pt.get("room_category", ""),
+                                        "doctor_name": cur_pt.get("doctor_name", ""),
+                                        "daily_rate_snapshot": zint(cur_pt.get("daily_rate_snapshot", 0)),
+                                        "reg_fee": new_reg_total,
+                                        "advance_paid": zint(cur_pt.get("advance_paid", 0)),
+                                        "staff_name": active_staff,
+                                    }, refresh_cache=True)
+                                if is_adv and adv_v > 0:
+                                    st.session_state["p2_adv_slip"] = {
+                                        "entry_id": custom_eid,
+                                        "date": fmt_ddmmyyyy(e_dt),
+                                        "ip_no": cur_pt["ip_no"],
+                                        "unit_id": cur_pt["unit_id"],
+                                        "patient_name": cur_pt["patient_name"],
+                                        "cash": cash_v,
+                                        "phonepe": pp_v,
+                                        "total": adv_v,
+                                        "notes": c_note or "Hospital Advance",
+                                    }
+                            else:
+                                last_err = res.get("error", "Save failed")
 
-                    if saved_count == len(per_charge_rows):
-                        st.session_state["entry_form_seq"] = entry_fk + 1
-                        st.success(f"Saved {saved_count} entry(s) for {cur_pt['ip_no']} — Total Billed: ₹{total_bill_saved:,}")
-                        st.rerun()
-                    else:
-                        st.error(f"Saved {saved_count}/{len(per_charge_rows)}. Error: {last_err}")
+                        if saved_count == len(per_charge_rows):
+                            st.session_state["entry_form_seq"] = entry_fk + 1
+                            st.success(f"Saved {saved_count} entry(s) for {cur_pt['ip_no']} — Total Billed: ₹{total_bill_saved:,}")
+                            st.rerun()
+                        else:
+                            st.error(f"Saved {saved_count}/{len(per_charge_rows)}. Error: {last_err}")
 
             if st.session_state.get("p2_adv_slip", {}).get("ip_no") == sel_ip:
                 p2_s = st.session_state["p2_adv_slip"]
@@ -2196,7 +2353,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     st.caption("No entries yet for this patient.")
 
 # ==============================================================================
-# PAGE 3: ESTIMATE, FINAL BILL (2 TYPES), DUE CLEARANCE & BREAK-UP BILL
+# PAGE 3: ESTIMATE, FINAL BILL (2 TYPES), CUSTOM DAILY RATES & BREAK-UP BILL
 # ==============================================================================
 elif cur_page == "🧾 Final Bill & Break-Up Bill":
     render_back_bar("🧾 Estimate, Final Bill (2 Types) & Break-Up Bill")
@@ -2222,25 +2379,48 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
             dis_dt_str = fmt_ddmmyyyy(dis_dt_in)
             auto_days = calc_stay_days(b_pt.get("admit_date", ""), dis_dt_str)
             stay_days_str = top_b2.text_input(
-                "Room Days (use 0.5 for half day)",
+                "Room Days (e.g., 5 or 0.5)",
                 value=str(int(auto_days) if auto_days.is_integer() else auto_days),
-                key="fb_days",
+                key=f"fb_days_{b_ip}_{dis_dt_str}",
             )
             top_b3.caption(f"📁 Patient Folder: **`{folder_hint}`** | Admit Date: **{b_pt.get('admit_date', '')}**")
 
             stay_days = max(0.5, zfloat(stay_days_str, 1.0))
-            daily_rt = num(b_pt.get("daily_rate_snapshot", 0))
+            def_rm_rt, def_dr_rt, def_duty_rt, def_nurs_rt = get_room_daily_breakdown(b_pt, room_map, rate_map)
             base_rm_rt = room_rate_map.get(str(b_pt.get("unit_id", "")).strip(), 0.0)
             b_tx = get_patient_entries(b_ip, b_pt, entries)
+
+            # Easy Daily Package Customizer & Day-Specific Fee Control (e.g., Day 1 Room-Only)
+            with st.expander("⚙️ Customize Daily Rates / Admission Day Room-Only (Optional)", expanded=False):
+                st.caption("Edit daily Room / Dr. Ram Kumar / Duty Doctor / Nursing rates, or exclude default doctor/nursing charges on specific dates (e.g., Admission Day Room-Only).")
+                cr1, cr2, cr3, cr4 = st.columns(4)
+                cust_rm_rt = zfloat(cr1.text_input("Room Rate/Day (₹)", value=str(int(def_rm_rt)), key=f"c_rm_{b_ip}"))
+                cust_dr_rt = zfloat(cr2.text_input("Dr. Ram Kumar/Day (₹)", value=str(int(def_dr_rt)), key=f"c_dr_{b_ip}"))
+                cust_duty_rt = zfloat(cr3.text_input("Duty Doctor/Day (₹)", value=str(int(def_duty_rt)), key=f"c_du_{b_ip}"))
+                cust_nurs_rt = zfloat(cr4.text_input("Nursing/Day (₹)", value=str(int(def_nurs_rt)), key=f"c_nu_{b_ip}"))
+
+                d1_obj = parse_ddmmyyyy(b_pt.get("admit_date", ""))
+                cand_dates = []
+                if d1_obj:
+                    for i in range(max(1, int(round(stay_days)))):
+                        cand_dates.append((d1_obj + timedelta(days=i)).strftime("%d-%m-%Y"))
+                skip_days_sel = st.multiselect(
+                    "Room-Only Dates (Exclude Dr. Ram Kumar, Duty Dr & Nursing on selected dates)",
+                    options=cand_dates,
+                    default=[],
+                    key=f"skip_days_{b_ip}",
+                )
 
             mx = build_datewise_matrix(
                 pt_obj=b_pt,
                 tx_list=b_tx,
                 dis_d=dis_dt_str,
                 s_days=stay_days,
-                d_rate=daily_rt,
+                d_rate=cust_rm_rt,
                 rate_map=rate_map,
                 room_map=room_map,
+                custom_daily_rates=(cust_rm_rt, cust_dr_rt, cust_duty_rt, cust_nurs_rt),
+                skip_default_days=set(skip_days_sel),
             )
 
             # Quick Balance / Dues Clearance Section right above Bill Tabs
@@ -2255,9 +2435,9 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 expanded=(tot_due_now > 0),
             ):
                 if tot_due_now <= 0:
-                    st.success("✅ All Hospital, Medicine, and Lab balances are completely cleared (Balance Due = ₹0)!")
+                    st.success("✅ All Hospital, Medicine, and Lab balances are completely cleared (Bill ends cleanly with Total & Paid only)!")
                 else:
-                    st.caption("Enter the balance amount collected below and click **OK — Clear Balance** so the bill immediately updates to **Balance Due = 0**.")
+                    st.caption("Enter the balance amount collected below and click **OK — Clear Balance** so the bill immediately removes Balance Due rows.")
                     cl1, cl2, cl3, cl4, cl5 = st.columns([1.3, 1.1, 1.1, 1.1, 1.4])
                     cl_dept = cl1.selectbox("Clear Due For", ["Hospital", "Medicine", "Lab / Scan"], index=0, key=f"cl_dept_{b_ip}")
                     def_due_amt = hosp_due_now if cl_dept == "Hospital" else (med_due_now if cl_dept == "Medicine" else lab_due_now)
@@ -2296,7 +2476,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                                     "staff_name": active_staff,
                                 }, refresh_cache=True)
                                 if res_cl.get("ok"):
-                                    st.success(f"Cleared ₹{c_val + p_val:,} for {cl_dept}! Bill balance is now updated.")
+                                    st.success(f"Cleared ₹{c_val + p_val:,} for {cl_dept}! Bill is now updated.")
                                     st.rerun()
                                 else:
                                     st.error(res_cl.get("error"))
@@ -2342,7 +2522,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     use_container_width=True,
                     key=f"dl_est_xlsx_{b_ip}",
                 )
-                est_c2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
+                est_c2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows & empty dates excluded).")
 
                 est_html = build_final_bill_html(
                     pt_obj=b_pt,
@@ -2360,7 +2540,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                 fb_type = fb_c1.radio(
                     "Select Final Bill Type",
                     [
-                        "Type 1: Hospital Charges Only (Total, Paid & Balance Due)",
+                        "Type 1: Hospital Charges Only",
                         "Type 2: Complete Final Bill (Hospital + Medicine + Lab — Insurance)",
                     ],
                     horizontal=True,
@@ -2387,7 +2567,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     use_container_width=True,
                 )
-                dl_col2.info(f"Save inside patient folder **`{folder_hint}`** (Zero-value rows are automatically excluded).")
+                dl_col2.info(f"Save inside patient folder **`{folder_hint}`** (Single-line rows, no zero due rows when paid).")
 
                 fb_html = build_final_bill_html(
                     pt_obj=b_pt,
@@ -2500,7 +2680,7 @@ elif cur_page == "🧾 Final Bill & Break-Up Bill":
                             st.error(res.get("error"))
 
 # ==============================================================================
-# PAGE 4: EXPENDITURE (WITH SEPARATE EDIT / SAVE / DELETE) & OWNER HANDOVER
+# PAGE 4: EXPENDITURE & OWNER HANDOVER
 # ==============================================================================
 elif cur_page == "💸 Expenditure & Handover":
     render_back_bar("💸 Expenditure & Owner Handover")
@@ -2711,15 +2891,16 @@ elif cur_page == "💸 Expenditure & Handover":
     st.markdown(f'<a class="wa-btn" href="{wa_url}" target="_blank">📲 Send Handover Report on WhatsApp</a>', unsafe_allow_html=True)
 
 # ==============================================================================
-# PAGE 5: 1-MONTH HISTORY — SEPARATE EDIT / SAVE / CLEAN DELETE + TARIFFS
+# PAGE 5: 1-MONTH HISTORY, REFERRAL DOCTORS MASTER & TARIFFS
 # ==============================================================================
 elif cur_page == "📂 1-Month History & Edit":
-    render_back_bar("📂 1-Month History & Edit / Clean Delete")
+    render_back_bar("📂 1-Month History, Referral Doctors & Tariffs")
 
-    h_tab1, h_tab2, h_tab3, h_tab4 = st.tabs([
+    h_tab1, h_tab2, h_tab3, h_tab4, h_tab5 = st.tabs([
         "🛏️ Patients & Admission Slip",
         "💳 Entries / Charges",
         "💸 Expenses & Handovers",
+        "👨‍⚕️ Referral Doctors Master",
         "⚙️ Tariffs & Rooms",
     ])
 
@@ -3075,6 +3256,43 @@ elif cur_page == "📂 1-Month History & Edit":
             st.dataframe(pd.DataFrame(ho_1m), use_container_width=True, hide_index=True)
 
     with h_tab4:
+        st.markdown("#### 👨‍⚕️ Active Referral Doctors List (Appears in Daily Charges Dropdown & Final Bill)")
+        st.caption("All active pen-ticked Referral Doctors are preloaded below (Name & Specialty only). Add any new Referral Doctor anytime.")
+        rd_c1, rd_c2 = st.columns([2.2, 1.5])
+        with rd_c1:
+            st.dataframe(
+                pd.DataFrame([{"#": i + 1, "Referral Doctor Name": d} for i, d in enumerate(referral_doctors)]),
+                use_container_width=True,
+                hide_index=True,
+            )
+        with rd_c2:
+            with st.form("add_ref_dr_master_form"):
+                new_dr_in = st.text_input(
+                    "New Referral Doctor Name *",
+                    value="",
+                    placeholder="e.g., DR SANTHOSH (PHY)",
+                )
+                if st.form_submit_button("➕ Add Referral Doctor", type="primary", use_container_width=True):
+                    clean_dr = new_dr_in.strip().upper()
+                    if not clean_dr:
+                        st.warning("Please enter Doctor Name.")
+                    elif clean_dr in [d.upper() for d in referral_doctors]:
+                        st.info(f"{clean_dr} is already in the list.")
+                    else:
+                        custom_list = list(st.session_state.get("custom_ref_doctors", []))
+                        custom_list.append(clean_dr)
+                        st.session_state["custom_ref_doctors"] = custom_list
+                        safe_rk = "REF_DR_" + re.sub(r"[^A-Z0-9]+", "_", clean_dr).strip("_")[:28]
+                        api_call({
+                            "action": "update_rate",
+                            "rate_key": safe_rk,
+                            "label": clean_dr,
+                            "amount": 0,
+                        }, refresh_cache=True)
+                        st.success(f"Added **{clean_dr}** to Referral Doctors dropdown!")
+                        st.rerun()
+
+    with h_tab5:
         st.info(
             "Updated Hospital Tariff & Common Daily Charges (Auto-Applied to All Patients): "
             "General Ward ₹1,500 + Dr ₹800 + Duty ₹400 + Nursing ₹300 = ₹3,000/day | "
@@ -3157,7 +3375,7 @@ elif cur_page == "📂 1-Month History & Edit":
             seen_keys = set()
             for r in rates:
                 rk = r.get("rate_key")
-                if rk:
+                if rk and not str(rk).startswith("REF_DR_"):
                     seen_keys.add(rk)
                     display_rates.append(r)
             for dr in DEFAULT_COMMON_RATES:
