@@ -741,6 +741,29 @@ def build_payment_receipt_html(rec_data: dict) -> str:
     """
 
 
+def merge_blank_middle(html: str) -> str:
+    """Join the empty middle cells of consecutive summary rows into one box."""
+    blank = re.compile(r"""<td colspan=(["'])(\d+)\1></td>""")
+    parts = re.split(r"(<tr[^>]*>.*?</tr>)", html, flags=re.S)
+    run = []
+
+    def close_run():
+        if len(run) > 1:
+            first = run[0]
+            parts[first] = blank.sub(lambda m: f"<td rowspan='{len(run)}' colspan='{m.group(2)}'></td>", parts[first], count=1)
+            for i in run[1:]:
+                parts[i] = blank.sub("", parts[i], count=1)
+        run.clear()
+
+    for i, part in enumerate(parts):
+        if i % 2 and blank.search(part):
+            run.append(i)
+        elif i % 2 or part.strip():
+            close_run()
+    close_run()
+    return "".join(parts)
+
+
 def build_final_bill_html(
     pt_obj: dict,
     mx: dict,
@@ -791,7 +814,7 @@ def build_final_bill_html(
 
     disc_tr = ""
     if disc_v > 0:
-        disc_tr = f"<tr><td class='lbl-col'><strong>DOCTOR DISCOUNT</strong></td><td class='blank' colspan='{col_span_mid}'></td><td class='r'><strong>- {disc_v:,}</strong></td></tr>"
+        disc_tr = f"<tr><td class='lbl-col'><strong>DOCTOR DISCOUNT</strong></td><td colspan='{col_span_mid}'></td><td class='r'><strong>- {disc_v:,}</strong></td></tr>"
 
     ins = insurance_info or {}
     is_ins_mode = (bill_mode == "INSURANCE")
@@ -832,12 +855,12 @@ def build_final_bill_html(
           </tr>
           <tr>
             <td class="lbl-col"><strong>TOTAL PAID BY PATIENT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{hosp_adv_v:,}</strong></td>
           </tr>
           <tr>
             <th class="lbl-col">NET BALANCE DUE</th>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <th class="r">{hosp_bal_v:,}</th>
           </tr>
         """
@@ -850,49 +873,49 @@ def build_final_bill_html(
         summary_html = f"""
           <tr>
             <td class="lbl-col"><strong>TOTAL AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{hosp_net_v:,}</strong></td>
           </tr>
           <tr>
             <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{hosp_adv_v:,}</strong></td>
           </tr>
           <tr>
             <th class="lbl-col">BALANCE AMOUNT</th>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <th class="r">{hosp_bal_v:,}</th>
           </tr>
           {gap_tr}
           <tr>
             <td class="lbl-col"><strong>MEDICINE TOTAL AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{med_tot_v:,}</strong></td>
           </tr>
           <tr>
             <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{med_adv_v:,}</strong></td>
           </tr>
           <tr>
             <th class="lbl-col">BALANCE AMOUNT</th>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <th class="r">{med_bal_v:,}</th>
           </tr>
           {gap_tr}
           <tr>
             <td class="lbl-col"><strong>LAB TOTAL AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{lab_tot_v:,}</strong></td>
           </tr>
           <tr>
             <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{lab_adv_v:,}</strong></td>
           </tr>
           <tr>
             <th class="lbl-col">BALANCE AMOUNT</th>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <th class="r">{lab_bal_v:,}</th>
           </tr>
           {gap_tr}
@@ -913,17 +936,17 @@ def build_final_bill_html(
           {gap_tr}
           <tr>
             <td class="lbl-col"><strong>HOSPITAL AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{hosp_bal_v:,}</strong></td>
           </tr>
           <tr>
             <td class="lbl-col"><strong>MEDICINE AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{med_bal_v:,}</strong></td>
           </tr>
           <tr>
             <td class="lbl-col"><strong>LAB AMOUNT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{lab_bal_v:,}</strong></td>
           </tr>
           <tr>
@@ -942,7 +965,7 @@ def build_final_bill_html(
         dept_rows = f"""
           <tr>
             <td class="lbl-col"><strong>HOSPITAL CHARGES (NET)</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{hosp_net_v:,}</strong></td>
           </tr>
         """
@@ -950,7 +973,7 @@ def build_final_bill_html(
             dept_rows += f"""
               <tr>
                 <td class="lbl-col"><strong>MEDICINE CHARGES</strong></td>
-                <td class="blank" colspan="{col_span_mid}"></td>
+                <td colspan="{col_span_mid}"></td>
                 <td class="r"><strong>{med_tot_v:,}</strong></td>
               </tr>
             """
@@ -958,7 +981,7 @@ def build_final_bill_html(
             dept_rows += f"""
               <tr>
                 <td class="lbl-col"><strong>LAB / INVESTIGATION CHARGES</strong></td>
-                <td class="blank" colspan="{col_span_mid}"></td>
+                <td colspan="{col_span_mid}"></td>
                 <td class="r"><strong>{lab_tot_v:,}</strong></td>
               </tr>
             """
@@ -968,7 +991,7 @@ def build_final_bill_html(
             ins_appr_row = f"""
               <tr>
                 <td class="lbl-col"><strong>INSURANCE APPROVED AMOUNT (CASHLESS)</strong></td>
-                <td class="blank" colspan="{col_span_mid}"></td>
+                <td colspan="{col_span_mid}"></td>
                 <td class="r"><strong>{ins_approved_v:,}</strong></td>
               </tr>
             """
@@ -985,17 +1008,17 @@ def build_final_bill_html(
           {ins_appr_row}
           <tr>
             <td class="lbl-col"><strong>TOTAL PAID BY PATIENT</strong></td>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <td class="r"><strong>{grand_paid_v:,}</strong></td>
           </tr>
           <tr>
             <th class="lbl-col">NET BALANCE DUE</th>
-            <td class="blank" colspan="{col_span_mid}"></td>
+            <td colspan="{col_span_mid}"></td>
             <th class="r">{net_bal_v:,}</th>
           </tr>
         """
 
-    return f"""
+    bill_html = f"""
     <div class="doc-badge">{title_badge}</div>
     <table class="meta-tbl">
       <tr>
@@ -1041,6 +1064,7 @@ def build_final_bill_html(
       </div>
     </div>
     """
+    return merge_blank_middle(bill_html)
 
 
 def build_breakup_bill_html(pt_obj: dict, bill_date: str, breakup_items: list) -> str:
@@ -1139,7 +1163,6 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
       table {{ width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }}
       th, td {{ border: 1px solid #111827; padding: 3.5px 5px; text-align: left; color: #111827; }}
       th {{ background: #f1f5f9; font-weight: 700; }}
-      td.blank {{ border-left-style: hidden; border-right-style: hidden; }}
       .lbl-col {{ white-space: nowrap; width: 28%; font-size: 10.5px; }}
       .meta-tbl td {{ border: none; padding: 2.5px 4px; font-size: 11.5px; }}
       .meta-tbl {{ border: 1px solid #111827; margin-bottom: 6px; }}
