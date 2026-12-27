@@ -881,6 +881,47 @@ def build_final_bill_html(
               </tr>
             """
 
+        est_dept_bal_rows = ""
+        if bill_mode == "ESTIMATE":
+            est_dept_bal_rows += f"""
+              <tr>
+                <td class="lbl-col"><strong>HOSPITAL ADVANCE PAID</strong></td>
+                <td colspan="{col_span_mid}"></td>
+                <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+              </tr>
+              <tr>
+                <td class="lbl-col"><strong>HOSPITAL BALANCE DUE</strong></td>
+                <td colspan="{col_span_mid}"></td>
+                <td class="r"><strong>{hosp_bal_v:,}</strong></td>
+              </tr>
+            """
+            if med_tot_v > 0 or med_adv_v > 0:
+                est_dept_bal_rows += f"""
+                  <tr>
+                    <td class="lbl-col"><strong>MEDICINE ADVANCE PAID</strong></td>
+                    <td colspan="{col_span_mid}"></td>
+                    <td class="r"><strong>{med_adv_v:,}</strong></td>
+                  </tr>
+                  <tr>
+                    <td class="lbl-col"><strong>MEDICINE BALANCE DUE</strong></td>
+                    <td colspan="{col_span_mid}"></td>
+                    <td class="r"><strong>{med_bal_v:,}</strong></td>
+                  </tr>
+                """
+            if lab_tot_v > 0 or lab_adv_v > 0:
+                est_dept_bal_rows += f"""
+                  <tr>
+                    <td class="lbl-col"><strong>LAB ADVANCE PAID</strong></td>
+                    <td colspan="{col_span_mid}"></td>
+                    <td class="r"><strong>{lab_adv_v:,}</strong></td>
+                  </tr>
+                  <tr>
+                    <td class="lbl-col"><strong>LAB BALANCE DUE</strong></td>
+                    <td colspan="{col_span_mid}"></td>
+                    <td class="r"><strong>{lab_bal_v:,}</strong></td>
+                  </tr>
+                """
+
         summary_html = f"""
           {dept_rows}
           <tr>
@@ -891,6 +932,7 @@ def build_final_bill_html(
             <th class="r">{gross_tot_v:,}</th>
           </tr>
           {ins_appr_row}
+          {est_dept_bal_rows}
           <tr>
             <td class="lbl-col"><strong>TOTAL PAID BY PATIENT</strong></td>
             <td colspan="{col_span_mid}"></td>
@@ -1211,6 +1253,15 @@ def generate_final_bill_excel(
         summary_blocks.append(("GROSS TOTAL AMOUNT", gross_tot_v, amount_to_words_inr(gross_tot_v)))
         if ins_appr_v > 0:
             summary_blocks.append(("INSURANCE APPROVED AMOUNT (CASHLESS)", ins_appr_v, ""))
+        if "ESTIMATE" in bill_title.upper():
+            summary_blocks.append(("HOSPITAL ADVANCE PAID", hosp_adv_v, ""))
+            summary_blocks.append(("HOSPITAL BALANCE DUE", hosp_bal_v, ""))
+            if med_tot_v > 0 or med_adv_v > 0:
+                summary_blocks.append(("MEDICINE ADVANCE PAID", med_adv_v, ""))
+                summary_blocks.append(("MEDICINE BALANCE DUE", max(0, med_tot_v - med_adv_v), ""))
+            if lab_tot_v > 0 or lab_adv_v > 0:
+                summary_blocks.append(("LAB ADVANCE PAID", lab_adv_v, ""))
+                summary_blocks.append(("LAB BALANCE DUE", max(0, lab_tot_v - lab_adv_v), ""))
         summary_blocks.append(("TOTAL PAID BY PATIENT", grand_paid_v, ""))
         summary_blocks.append(("NET BALANCE DUE", net_bal_v, ""))
 
