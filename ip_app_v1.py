@@ -9,7 +9,6 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 import pandas as pd
 import requests
 import streamlit as st
-import streamlit.components.v1 as components
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -434,7 +433,7 @@ def go_to_page(page_name: str):
 def render_back_bar(current_title: str):
     b1, b2 = st.columns([1.4, 6.6])
     with b1:
-        if st.button("⬅️ Back to Home", key=f"back_{current_title}", use_container_width=True):
+        if st.button("⬅️ Back to Home", key=f"back_{current_title}", width="stretch"):
             go_to_page("🏠 Home")
     with b2:
         st.markdown(f"### {current_title}")
@@ -1171,7 +1170,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
     </body>
     </html>
     """
-    components.html(html, height=740 if letterhead_mode else 640, scrolling=True)
+    st.iframe(html, height=740 if letterhead_mode else 640)
 
 
 # ==============================================================================
@@ -1459,50 +1458,48 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     return buf.getvalue()
 
 
-# ---------------- ADAPTIVE DARK / LIGHT CSS ----------------
+# ---------------- THEME CSS (works in light & dark) ----------------
 st.markdown(
     """
     <style>
+      @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap');
+      html, body, h1, h2, h3, h4, h5, input, textarea, button p, label p, [data-testid="stMarkdownContainer"] p {
+        font-family: 'Figtree', 'Segoe UI', sans-serif !important;
+      }
       header[data-testid="stHeader"] { background: transparent !important; }
-      [data-testid="stToolbarActions"],
-      button[data-testid="stBaseButton-header"],
-      .stAppDeployButton,
-      [data-testid="stDecoration"],
-      footer,
-      #MainMenu { display: none !important; visibility: hidden !important; }
-      .block-container {
-        padding-top: 1.4rem !important;
-        padding-bottom: 1.5rem !important;
-        max-width: 1320px;
-      }
+      [data-testid="stToolbarActions"], button[data-testid="stBaseButton-header"],
+      .stAppDeployButton, [data-testid="stDecoration"], footer, #MainMenu { display: none !important; }
+      .block-container { padding-top: 1.2rem !important; padding-bottom: 1.5rem !important; max-width: 1320px; }
       .hosp-banner {
-        display: flex; align-items: center; justify-content: center; text-align: center; gap: 20px;
-        background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%);
-        border: 2px solid #3b82f6; border-radius: 12px;
-        padding: 13px 22px; margin: 2px auto 12px auto; box-shadow: 0 4px 14px rgba(15,23,42,0.35);
+        display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+        background: #0f4c5c; border-radius: 16px; padding: 14px 20px; margin-bottom: 14px;
+        border-bottom: 4px solid #e5484d;
       }
-      .hosp-name { font-size: 29px; font-weight: 900; color: #ffffff !important; margin: 0; line-height: 1.2; }
-      .hosp-addr { font-size: 13px; color: #e2e8f0 !important; margin: 4px 0 0 0; line-height: 1.35; }
-      input::placeholder, textarea::placeholder {
-        color: #64748b !important;
-        -webkit-text-fill-color: #64748b !important;
-        opacity: 0.72 !important;
-        font-weight: 400 !important;
+      .hosp-name { font-size: clamp(19px, 2.6vw, 28px); font-weight: 800; color: #fff; line-height: 1.2; }
+      .hosp-addr { font-size: 12.5px; color: #cfe8ec; margin-top: 3px; }
+      .stButton button, .stFormSubmitButton button, .stDownloadButton button {
+        border-radius: 10px; min-height: 42px; font-weight: 600;
+      }
+      button[data-testid="stBaseButton-primary"], button[data-testid="stBaseButton-primaryFormSubmit"] {
+        background: #0f7c8c; border-color: #0f7c8c; color: #fff;
+      }
+      [data-testid="stForm"] { border-radius: 14px; }
+      [data-testid="stMetric"] {
+        border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: 10px 14px;
       }
       input:disabled, textarea:disabled { opacity: 1 !important; font-weight: 700 !important; }
       .bed-card {
-        border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;
-        border: 1.5px solid #334155; font-size: 12.5px; line-height: 1.45;
+        border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.5;
+        border: 1px solid rgba(128,128,128,.25); border-left-width: 5px;
       }
-      .bed-vacant { background: #052e16; border-color: #22c55e; color: #f8fafc !important; }
-      .bed-occ    { background: #450a0a; border-color: #ef4444; color: #f8fafc !important; }
-      .bed-ot     { background: #172554; border-color: #3b82f6; color: #f8fafc !important; }
+      .bed-vacant { border-left-color: #16a34a; background: rgba(22,163,74,.08); }
+      .bed-occ    { border-left-color: #e5484d; background: rgba(229,72,77,.10); }
+      .bed-ot     { border-left-color: #2563eb; background: rgba(37,99,235,.09); }
       .wa-btn {
-        display: inline-block; background: #16a34a; color: #ffffff !important;
-        font-weight: 700; padding: 9px 16px; border-radius: 8px; text-decoration: none;
-        font-size: 14px; border: 1px solid #22c55e;
+        display: inline-block; background: #15803d; color: #fff !important; font-weight: 700;
+        padding: 10px 18px; border-radius: 10px; text-decoration: none; font-size: 14px;
       }
-      .wa-btn:hover { background: #15803d; }
+      .wa-btn:hover { background: #166534; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1531,9 +1528,9 @@ st.markdown(
 # ---------------- RECEPTION LOGIN GATE ----------------
 staff_pins = get_staff_pins()
 if "locked_staff" not in st.session_state:
-    st.markdown("### 🔐 Reception Login")
     l1, l2, l3 = st.columns([1.2, 2, 1.2])
     with l2:
+        st.markdown("### 🔐 Reception Login")
         with st.form("staff_login_form"):
             sel_user = st.selectbox("Select Name", ["Select"] + list(staff_pins.keys()), index=0)
             pin_in = st.text_input("Enter 4-Digit PIN", type="password", placeholder="****")
@@ -1541,7 +1538,7 @@ if "locked_staff" not in st.session_state:
                 url_in = st.text_input("Apps Script Web App URL", placeholder="https://script.google.com/macros/s/.../exec")
             else:
                 url_in = ""
-            if st.form_submit_button("🔓 Login", use_container_width=True):
+            if st.form_submit_button("🔓 Login", width="stretch"):
                 if sel_user == "Select":
                     st.warning("Please select your name first.")
                 elif pin_in.strip() == str(staff_pins[sel_user]):
@@ -1564,23 +1561,16 @@ if not get_script_url():
     st.stop()
 
 # ---------------- LOCKED HEADER BAR + CLEAR NAVIGATION ----------------
-top1, top2, top3, top4 = st.columns([2.2, 1.8, 1, 1])
-with top1:
-    st.text_input("🔒 Logged-in Reception", value=active_staff, disabled=True)
-with top2:
-    st.text_input("📅 Date", value=today_ddmmyyyy(), disabled=True)
-with top3:
-    st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-    if st.button("🔄 Sync", use_container_width=True):
-        clear_transient_slips()
-        load_data(force=True)
-        st.rerun()
-with top4:
-    st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-    if st.button("🚪 Logout", use_container_width=True):
-        clear_transient_slips()
-        del st.session_state["locked_staff"]
-        st.rerun()
+top1, top2, top3 = st.columns([5, 1, 1], vertical_alignment="center")
+top1.markdown(f"👤 **{active_staff}**  |  📅 {today_ddmmyyyy()}")
+if top2.button("🔄 Sync", width="stretch"):
+    clear_transient_slips()
+    load_data(force=True)
+    st.rerun()
+if top3.button("🚪 Logout", width="stretch"):
+    clear_transient_slips()
+    del st.session_state["locked_staff"]
+    st.rerun()
 
 PAGES = [
     "🏠 Home",
@@ -1595,7 +1585,7 @@ if "nav_page" not in st.session_state or st.session_state["nav_page"] not in PAG
 nav_cols = st.columns(len(PAGES))
 for i, pg in enumerate(PAGES):
     btn_type = "primary" if st.session_state["nav_page"] == pg else "secondary"
-    if nav_cols[i].button(pg, key=f"nav_{i}", type=btn_type, use_container_width=True):
+    if nav_cols[i].button(pg, key=f"nav_{i}", type=btn_type, width="stretch"):
         go_to_page(pg)
 
 st.divider()
@@ -1634,7 +1624,7 @@ if cur_page == "🏠 Home":
 
     with sr_c3:
         st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-        if st.button("💳 Quick Advance Payment", type="primary", use_container_width=True, key="btn_toggle_quick_adv"):
+        if st.button("💳 Quick Advance Payment", type="primary", width="stretch", key="btn_toggle_quick_adv"):
             st.session_state.pop("home_adv_slip", None)
             st.session_state["show_quick_adv"] = not st.session_state.get("show_quick_adv", False)
 
@@ -1654,7 +1644,7 @@ if cur_page == "🏠 Home":
 
                 qb1, qb2 = st.columns([3, 1])
                 with qb1:
-                    if st.button("✅ Save & Print Advance Receipt", type="primary", use_container_width=True, key="btn_save_qa"):
+                    if st.button("✅ Save & Print Advance Receipt", type="primary", width="stretch", key="btn_save_qa"):
                         tot_qa = zint(qa_cash) + zint(qa_pp)
                         if qa_sel == "Select":
                             st.warning("Please select a patient.")
@@ -1701,7 +1691,7 @@ if cur_page == "🏠 Home":
                             else:
                                 st.error(res.get("error"))
                 with qb2:
-                    if st.button("✖️ Close", use_container_width=True, key="btn_close_qa"):
+                    if st.button("✖️ Close", width="stretch", key="btn_close_qa"):
                         st.session_state["show_quick_adv"] = False
                         st.rerun()
 
@@ -1709,7 +1699,7 @@ if cur_page == "🏠 Home":
         hs = st.session_state["home_adv_slip"]
         rc_top1, rc_top2 = st.columns([4, 1])
         rc_top1.success(f"Payment Receipt Ready for **{hs['ip_no']} — {hs['patient_name']}**")
-        if rc_top2.button("⬅️ Back / Close Receipt", type="primary", use_container_width=True, key="btn_close_home_adv_slip"):
+        if rc_top2.button("⬅️ Back / Close Receipt", type="primary", width="stretch", key="btn_close_home_adv_slip"):
             del st.session_state["home_adv_slip"]
             st.rerun()
         render_print_html(f"Payment Receipt — {hs['ip_no']}", build_payment_receipt_html(hs), logo_b64)
@@ -1766,8 +1756,8 @@ if cur_page == "🏠 Home":
                     qe_disc = qe8.text_input("Discount (₹)", value=str(zint(est_disc_in)))
 
                     sb_edit1, sb_edit2 = st.columns([2.5, 1.5])
-                    save_pt_clicked = sb_edit1.form_submit_button("💾 Save Patient & IP Slip Changes", type="primary", use_container_width=True)
-                    reprint_slip_clicked = sb_edit2.form_submit_button("🖨️ Reprint IP Admission Slip", use_container_width=True)
+                    save_pt_clicked = sb_edit1.form_submit_button("💾 Save Patient & IP Slip Changes", type="primary", width="stretch")
+                    reprint_slip_clicked = sb_edit2.form_submit_button("🖨️ Reprint IP Admission Slip", width="stretch")
 
                     if save_pt_clicked or reprint_slip_clicked:
                         clean_ph = qe_ph.strip()
@@ -1830,7 +1820,7 @@ if cur_page == "🏠 Home":
                             "Cash (₹)": int(round(num(tx.get("cash", 0)))),
                             "PhonePe (₹)": int(round(num(tx.get("phonepe", 0)))),
                         })
-                    st.dataframe(pd.DataFrame(act_rows), use_container_width=True, hide_index=True)
+                    st.dataframe(pd.DataFrame(act_rows), width="stretch", hide_index=True)
 
                 home_folder_hint = sanitize_folder_name(picked_ip, picked_pt.get("patient_name", ""))
                 home_est_xlsx = generate_final_bill_excel(
@@ -1848,7 +1838,7 @@ if cur_page == "🏠 Home":
                     data=home_est_xlsx,
                     file_name=f"{home_folder_hint}_Estimate_Bill.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
+                    width="stretch",
                     key=f"dl_home_est_xlsx_{picked_ip}",
                 )
                 he2.info(f"Save inside patient folder **`{home_folder_hint}`**.")
@@ -1900,7 +1890,7 @@ if cur_page == "🏠 Home":
             adv_phonepe = c3.text_input("Advance PhonePe (₹)", value="", placeholder="0")
             override_rate = c4.text_input("Custom Room Rate/Day (₹)", value="", placeholder="0")
 
-            if st.form_submit_button("✅ Save Admission & Generate IP Slip", type="primary", use_container_width=True):
+            if st.form_submit_button("✅ Save Admission & Generate IP Slip", type="primary", width="stretch"):
                 clean_ip = custom_ip_no.strip()
                 clean_ph = phone.strip()
                 clean_aa = pt_aadhar.strip().replace(" ", "")
@@ -1984,7 +1974,7 @@ if cur_page == "🏠 Home":
         s = st.session_state["print_slip_data"]
         sl1, sl2 = st.columns([4, 1])
         sl1.success(f"IP Admission Slip Ready for **{s['ip_no']} — {s['patient_name']}**")
-        if sl2.button("⬅️ Back / Close Slip", type="primary", use_container_width=True, key="btn_close_admit_slip"):
+        if sl2.button("⬅️ Back / Close Slip", type="primary", width="stretch", key="btn_close_admit_slip"):
             del st.session_state["print_slip_data"]
             st.rerun()
         room_lbl = format_room_display(s, room_rate_map.get(str(s.get("unit_id", "")).strip(), 0.0))
@@ -2080,7 +2070,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                 calc_sh_rate = int(num(new_rm_obj.get("daily_rate", 0))) + (500 if (sh_ac and is_sh_single) else 0)
                 sh_rate_in = sh4.text_input("New Daily Rate (₹)", value=str(calc_sh_rate), key=f"sh_rt_{new_rm_no}_{sh_ac}")
 
-                if st.button("✅ Confirm Room / Tariff Shift", use_container_width=True, key="btn_room_shift"):
+                if st.button("✅ Confirm Room / Tariff Shift", width="stretch", key="btn_room_shift"):
                     final_sh_rate = zint(sh_rate_in) or calc_sh_rate
                     ac_flag = bool(is_sh_deluxe or (sh_ac and is_sh_single))
                     sh_cat = f"{clean_category(new_rm_obj.get('category'))}{' (A/C)' if ac_flag else ''}"
@@ -2248,7 +2238,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     f"Total PhonePe = **₹{total_pp_auto:,}** | Total Collected Now = **₹{total_cash_auto + total_pp_auto:,}**"
                 )
 
-                if st.button("💾 Save Charges", type="primary", use_container_width=True, key=f"save_chg_btn_{entry_fk}"):
+                if st.button("💾 Save Charges", type="primary", width="stretch", key=f"save_chg_btn_{entry_fk}"):
                     missing_ref = any(chg == "Referral Dr" and not str(c_note).strip() for chg, _, _, _, _, c_note, _ in per_charge_rows)
                     if missing_ref:
                         st.warning("Please select or enter the Referral Doctor Name before saving.")
@@ -2350,7 +2340,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                 p2_s = st.session_state["p2_adv_slip"]
                 p2c1, p2c2 = st.columns([4, 1])
                 p2c1.success(f"Payment Receipt Ready for **{p2_s['ip_no']}**")
-                if p2c2.button("⬅️ Back / Close Receipt", type="primary", use_container_width=True, key="btn_close_p2_slip"):
+                if p2c2.button("⬅️ Back / Close Receipt", type="primary", width="stretch", key="btn_close_p2_slip"):
                     del st.session_state["p2_adv_slip"]
                     st.rerun()
                 render_print_html(f"Payment Receipt — {p2_s['ip_no']}", build_payment_receipt_html(p2_s), logo_b64)
@@ -2392,7 +2382,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
 
                     edited_led = st.data_editor(
                         df_led,
-                        use_container_width=True,
+                        width="stretch",
                         hide_index=True,
                         disabled=["Entry ID", "Date", "Type", "Details", "Total (₹)", "Cash (₹)", "PhonePe (₹)", "Advance (₹)", "Balance (₹)"],
                         column_config={
@@ -2404,12 +2394,12 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     checked_led = edited_led[edited_led["Select"] == True]
                     ac1, ac2, ac3, _ = st.columns([1.2, 1.4, 1.2, 2.2])
                     with ac1:
-                        if st.button("✏️ Edit Selected", type="primary", disabled=checked_led.empty, use_container_width=True, key=f"btn_led_open_edit_{sel_ip}"):
+                        if st.button("✏️ Edit Selected", type="primary", disabled=checked_led.empty, width="stretch", key=f"btn_led_open_edit_{sel_ip}"):
                             st.session_state["led_edit_ids"] = list(checked_led["Entry ID"].astype(str))
                             st.rerun()
 
                     with ac2:
-                        if st.button("🖨️ Print Payment Receipt", disabled=checked_led.empty, use_container_width=True, key=f"btn_led_print_rec_{sel_ip}"):
+                        if st.button("🖨️ Print Payment Receipt", disabled=checked_led.empty, width="stretch", key=f"btn_led_print_rec_{sel_ip}"):
                             first_row = checked_led.iloc[0]
                             paid_amt = int(first_row["Cash (₹)"]) + int(first_row["PhonePe (₹)"])
                             if paid_amt <= 0:
@@ -2429,7 +2419,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                             st.rerun()
 
                     with ac3:
-                        if st.button("🗑️ Delete Selected", disabled=checked_led.empty, use_container_width=True, key=f"btn_led_del_{sel_ip}"):
+                        if st.button("🗑️ Delete Selected", disabled=checked_led.empty, width="stretch", key=f"btn_led_del_{sel_ip}"):
                             del_ok = 0
                             for idx_r, row_r in checked_led.iterrows():
                                 eid_r = str(row_r["Entry ID"])
@@ -2450,7 +2440,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                         rp = st.session_state["receipt_print_data"]
                         rp1, rp2 = st.columns([4, 1])
                         rp1.success(f"Payment Receipt Ready — Entry ID **{rp['entry_id']}**")
-                        if rp2.button("✖️ Close Receipt", use_container_width=True, key=f"btn_close_rp_{sel_ip}"):
+                        if rp2.button("✖️ Close Receipt", width="stretch", key=f"btn_close_rp_{sel_ip}"):
                             del st.session_state["receipt_print_data"]
                             st.rerun()
                         render_print_html(f"Payment Receipt — {rp['entry_id']}", build_payment_receipt_html(rp), logo_b64)
@@ -2475,8 +2465,8 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                     updated_payloads.append((orig_e, ed_dt, ed_type, ed_desc, ed_tot, ed_cash, ed_pp))
 
                                 sb1, sb2 = st.columns([2, 1])
-                                save_clicked = sb1.form_submit_button("💾 Save Edited Activities", type="primary", use_container_width=True)
-                                cancel_clicked = sb2.form_submit_button("✖️ Cancel Edit", use_container_width=True)
+                                save_clicked = sb1.form_submit_button("💾 Save Edited Activities", type="primary", width="stretch")
+                                cancel_clicked = sb2.form_submit_button("✖️ Cancel Edit", width="stretch")
 
                                 if cancel_clicked:
                                     st.session_state.pop("led_edit_ids", None)
@@ -2586,7 +2576,7 @@ elif cur_page == "🧾 Billing & Discharge":
                 df_day_grid = pd.DataFrame(grid_rows)
                 edited_day_grid = st.data_editor(
                     df_day_grid,
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                     disabled=["Date"],
                     key=f"day_grid_editor_{b_ip}_{len(cand_dates)}_{int(def_rm_rt)}",
@@ -2635,7 +2625,7 @@ elif cur_page == "🧾 Billing & Discharge":
                     cl_dt = cl4.date_input("Payment Date", value=dis_dt_in, format="DD-MM-YYYY", key=f"cl_dt_{b_ip}")
                     with cl5:
                         st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-                        if st.button("✅ OK — Clear Balance", type="primary", use_container_width=True, key=f"btn_clear_due_{b_ip}"):
+                        if st.button("✅ OK — Clear Balance", type="primary", width="stretch", key=f"btn_clear_due_{b_ip}"):
                             c_val = zint(cl_cash)
                             p_val = zint(cl_pp)
                             if c_val + p_val <= 0:
@@ -2695,7 +2685,7 @@ elif cur_page == "🧾 Billing & Discharge":
                     data=est_excel_bytes,
                     file_name=f"{folder_hint}_Estimate_Bill.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
+                    width="stretch",
                     key=f"dl_est_xlsx_{b_ip}",
                 )
                 est_c2.info(f"Save inside patient folder **`{folder_hint}`**.")
@@ -2760,7 +2750,7 @@ elif cur_page == "🧾 Billing & Discharge":
                     data=excel_bytes,
                     file_name=f"{folder_hint}_{bill_title_xl.replace(' ', '_')}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
+                    width="stretch",
                 )
                 dl_col2.info(f"Bill No: **`FB-{b_ip}`** | Save inside patient folder **`{folder_hint}`**.")
 
@@ -2789,7 +2779,7 @@ elif cur_page == "🧾 Billing & Discharge":
 
                 with bu_h2:
                     st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-                    if st.button("➕ Add Particular Row", use_container_width=True, key=f"btn_add_bu_{b_ip}"):
+                    if st.button("➕ Add Particular Row", width="stretch", key=f"btn_add_bu_{b_ip}"):
                         st.session_state[extra_key] += 1
                         st.rerun()
 
@@ -2824,7 +2814,7 @@ elif cur_page == "🧾 Billing & Discharge":
                     data=docx_bytes,
                     file_name=f"{folder_hint}_BreakUp_Bill.docx",
                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    use_container_width=True,
+                    width="stretch",
                 )
                 wd2.info(f"Save inside patient folder **`{folder_hint}`**.")
 
@@ -2889,7 +2879,7 @@ elif cur_page == "🧾 Billing & Discharge":
                     )
                     st.caption("ℹ️ Completing discharge releases the room/bed and moves the patient to **Discharged Archive** without deleting any ledger entries.")
 
-                    if st.button("🏁 Complete Final Discharge & Release Bed", type="primary", use_container_width=True):
+                    if st.button("🏁 Complete Final Discharge & Release Bed", type="primary", width="stretch"):
                         res = api_call({
                             "action": "discharge_patient",
                             "ip_no": b_ip,
@@ -2949,7 +2939,7 @@ elif cur_page == "💸 Expenditure & Handover":
             ex_c, ex_p = st.columns(2)
             ex_cash = ex_c.text_input("Cash Paid (₹)", value="", placeholder="0")
             ex_pp = ex_p.text_input("PhonePe Paid (₹)", value="", placeholder="0")
-            if st.form_submit_button("💾 Save Expenditure", use_container_width=True):
+            if st.form_submit_button("💾 Save Expenditure", width="stretch"):
                 if ex_cat == "Select":
                     st.warning("Please select an Expense Category.")
                 else:
@@ -2968,7 +2958,7 @@ elif cur_page == "💸 Expenditure & Handover":
         with st.form(f"ho_form_{ho_fk}"):
             handed_amt = st.text_input("Cash Handed Over to Owner (₹)", value="", placeholder=str(max(0, int(expected_cash))))
             ho_notes = st.text_input("Handover Notes", value="", placeholder="e.g., Evening shift closing")
-            if st.form_submit_button("✅ Save Owner Handover", use_container_width=True):
+            if st.form_submit_button("✅ Save Owner Handover", width="stretch"):
                 h_val = zint(handed_amt)
                 pending = expected_cash - h_val
                 res = api_call({
@@ -3009,7 +2999,7 @@ elif cur_page == "💸 Expenditure & Handover":
 
         edited_ex_day = st.data_editor(
             df_ex_day,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             disabled=["Exp ID", "Date", "Category", "Details", "Cash (₹)", "PhonePe (₹)", "Total (₹)", "Staff"],
             column_config={
@@ -3020,12 +3010,12 @@ elif cur_page == "💸 Expenditure & Handover":
         checked_ex_day = edited_ex_day[edited_ex_day["Select"] == True]
         ec1, ec2, _ = st.columns([1.2, 1.2, 3.6])
         with ec1:
-            if st.button("✏️ Edit Selected", type="primary", disabled=checked_ex_day.empty, use_container_width=True, key="btn_open_edit_ex_day"):
+            if st.button("✏️ Edit Selected", type="primary", disabled=checked_ex_day.empty, width="stretch", key="btn_open_edit_ex_day"):
                 st.session_state["day_ex_edit_ids"] = list(checked_ex_day["Exp ID"].astype(str))
                 st.rerun()
 
         with ec2:
-            if st.button("🗑️ Delete Selected", disabled=checked_ex_day.empty, use_container_width=True, key="btn_del_ex_day"):
+            if st.button("🗑️ Delete Selected", disabled=checked_ex_day.empty, width="stretch", key="btn_del_ex_day"):
                 del_cnt = 0
                 for idx_r, r_ex in checked_ex_day.iterrows():
                     res_d = api_call({
@@ -3059,8 +3049,8 @@ elif cur_page == "💸 Expenditure & Handover":
                         ex_payloads.append((xid, nx_dt, nx_cat, nx_ds, nx_cs, nx_pp))
 
                     xb1, xb2 = st.columns([2, 1])
-                    sv_x = xb1.form_submit_button("💾 Save Edited Expenditures", type="primary", use_container_width=True)
-                    cn_x = xb2.form_submit_button("✖️ Cancel", use_container_width=True)
+                    sv_x = xb1.form_submit_button("💾 Save Edited Expenditures", type="primary", width="stretch")
+                    cn_x = xb2.form_submit_button("✖️ Cancel", width="stretch")
                     if cn_x:
                         st.session_state.pop("day_ex_edit_ids", None)
                         st.rerun()
@@ -3218,7 +3208,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
 
             edited_p = st.data_editor(
                 df_p,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 disabled=[c for c in df_p.columns if c != "Select"],
                 column_config={"Select": st.column_config.CheckboxColumn("Select", default=False)},
@@ -3252,8 +3242,8 @@ elif cur_page == "📂 Discharged Archive & Settings":
                             p_payloads.append((orig_p, np_nm, np_ag, np_ph, np_aa, np_ad_str, np_rm, np_rt, np_rg))
 
                         pb1, pb2 = st.columns([2, 1])
-                        sv_p = pb1.form_submit_button("💾 Save Patient Changes", type="primary", use_container_width=True)
-                        cn_p = pb2.form_submit_button("✖️ Cancel", use_container_width=True)
+                        sv_p = pb1.form_submit_button("💾 Save Patient Changes", type="primary", width="stretch")
+                        cn_p = pb2.form_submit_button("✖️ Cancel", width="stretch")
                         if cn_p:
                             st.session_state.pop("hist_p_edit_ids", None)
                             st.rerun()
@@ -3306,7 +3296,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
             df_e = pd.DataFrame(e_rows)
             edited_e = st.data_editor(
                 df_e,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 disabled=[c for c in df_e.columns if c != "Select"],
                 column_config={"Select": st.column_config.CheckboxColumn("Select", default=False)},
@@ -3336,8 +3326,8 @@ elif cur_page == "📂 Discharged Archive & Settings":
                             e_payloads.append((orig_e, ne_dt, ne_tp, ne_ds, ne_am, ne_cs, ne_pp))
 
                         eb1, eb2 = st.columns([2, 1])
-                        sv_e = eb1.form_submit_button("💾 Save Entry Changes", type="primary", use_container_width=True)
-                        cn_e = eb2.form_submit_button("✖️ Cancel", use_container_width=True)
+                        sv_e = eb1.form_submit_button("💾 Save Entry Changes", type="primary", width="stretch")
+                        cn_e = eb2.form_submit_button("✖️ Cancel", width="stretch")
                         if cn_e:
                             st.session_state.pop("hist_e_edit_ids", None)
                             st.rerun()
@@ -3373,10 +3363,10 @@ elif cur_page == "📂 Discharged Archive & Settings":
     with h_tab3:
         st.markdown(f"**Expenses ({len(expenses)}) & Handovers ({len(handovers)})**")
         if expenses:
-            st.dataframe(pd.DataFrame(list(reversed(expenses))), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(list(reversed(expenses))), width="stretch", hide_index=True)
         st.divider()
         if handovers:
-            st.dataframe(pd.DataFrame(list(reversed(handovers))), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(list(reversed(handovers))), width="stretch", hide_index=True)
 
     with h_tab4:
         st.markdown("#### 👨‍⚕️ Referral Doctors List (Add or Remove Doctors)")
@@ -3385,7 +3375,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
         with rd_c1:
             st.dataframe(
                 pd.DataFrame([{"#": i + 1, "Referral Doctor Name & Specialty": d} for i, d in enumerate(referral_doctors)]),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
         with rd_c2:
@@ -3393,7 +3383,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
                 st.markdown("**➕ Add Referral Doctor**")
                 new_dr_name_only = st.text_input("Doctor Name *", value="", placeholder="e.g., DR SANTHOSH")
                 new_dr_deg_only = st.text_input("Degree / Specialty", value="", placeholder="e.g., CHEST.PHY")
-                if st.form_submit_button("➕ Add to List", type="primary", use_container_width=True):
+                if st.form_submit_button("➕ Add to List", type="primary", width="stretch"):
                     nm_clean = new_dr_name_only.strip().upper()
                     dg_clean = new_dr_deg_only.strip().upper().strip("()")
                     if not nm_clean:
@@ -3421,7 +3411,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
             st.markdown("---")
             st.markdown("**🗑️ Remove Referral Doctor**")
             del_dr_sel = st.selectbox("Select Doctor to Remove", ["Select"] + referral_doctors, index=0, key="master_del_ref_dr")
-            if st.button("🗑️ Remove Selected Doctor", use_container_width=True, key="btn_master_del_ref_dr"):
+            if st.button("🗑️ Remove Selected Doctor", width="stretch", key="btn_master_del_ref_dr"):
                 if del_dr_sel == "Select":
                     st.warning("Select a doctor to remove.")
                 else:
@@ -3449,7 +3439,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
                 if dr["room_no"] not in seen_rms:
                     rm_display.append(dr)
 
-            st.dataframe(pd.DataFrame(rm_display), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rm_display), width="stretch", hide_index=True)
             rm_opts_e = ["Select"] + [f"{get_room_no(r)} | {clean_category(r.get('category'))} (₹{r.get('daily_rate')}/day | {r.get('status')})" for r in rm_display]
             sel_rm_e = st.selectbox("Select Room to Edit", rm_opts_e, index=0, key="edit_rm_sel")
             if sel_rm_e != "Select":
@@ -3460,7 +3450,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
                     nrm_cat = rc1.text_input("Category", value=clean_category(rm_e_obj.get("category", "")))
                     nrm_rt = rc2.text_input("Daily Rate (₹)", value=str(int(num(rm_e_obj.get("daily_rate", 0)))))
                     nrm_st = rc3.selectbox("Status", ["Vacant", "Occupied"], index=0 if str(rm_e_obj.get("status", "Vacant")).strip() != "Occupied" else 1)
-                    if st.form_submit_button("💾 Save Room Settings", use_container_width=True):
+                    if st.form_submit_button("💾 Save Room Settings", width="stretch"):
                         res = api_call({
                             "action": "update_room", "room_no": rno_e,
                             "category": nrm_cat.strip(), "daily_rate": zint(nrm_rt), "status": nrm_st,
@@ -3481,7 +3471,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
                 if dr["rate_key"] not in seen_keys:
                     display_rates.append(dr)
 
-            st.dataframe(pd.DataFrame(display_rates), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(display_rates), width="stretch", hide_index=True)
             rt_opts_e = ["Select"] + [f"{r.get('rate_key')} | {r.get('label')} (₹{int(num(r.get('amount')))})" for r in display_rates]
             sel_rt_e = st.selectbox("Select Tariff to Edit", rt_opts_e, index=0, key="edit_rt_sel")
             if sel_rt_e != "Select":
@@ -3491,7 +3481,7 @@ elif cur_page == "📂 Discharged Archive & Settings":
                     rtc1, rtc2 = st.columns([2, 1])
                     nrt_lbl = rtc1.text_input("Label", value=rt_e_obj.get("label", ""))
                     nrt_amt = rtc2.text_input("Amount (₹)", value=str(int(num(rt_e_obj.get("amount", 0)))))
-                    if st.form_submit_button("💾 Save Tariff Rate", use_container_width=True):
+                    if st.form_submit_button("💾 Save Tariff Rate", width="stretch"):
                         res = api_call({
                             "action": "update_rate", "rate_key": rkey_e, "label": nrt_lbl.strip(), "amount": zint(nrt_amt),
                         }, refresh_cache=True)
