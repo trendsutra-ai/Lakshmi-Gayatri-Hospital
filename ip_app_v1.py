@@ -249,6 +249,11 @@ def get_staff_pins() -> dict:
     return pins
 
 
+@st.cache_resource
+def get_shared_store() -> dict:
+    return {}
+
+
 def api_call(payload: dict, refresh_cache: bool = False):
     url = get_script_url()
     if not url:
@@ -260,6 +265,8 @@ def api_call(payload: dict, refresh_cache: bool = False):
         r = get_http_session().post(url, json=payload, timeout=(6, 15))
         r.raise_for_status()
         res = r.json()
+        if payload.get("action") != "get_all":
+            get_shared_store().clear()  # data changed: drop the shared copy
         if res.get("ok") and "data" in res:
             st.session_state["ip_data"] = res["data"]
             st.session_state["ip_last_sync"] = now_ist()
@@ -274,10 +281,17 @@ def load_data(force: bool = False):
     last = st.session_state.get("ip_last_sync")
     stale = last is None or (now_ist() - last).total_seconds() > 300
     if force or "ip_data" not in st.session_state or stale:
+        shared = get_shared_store()
+        url = get_script_url()
+        if not force and shared.get("url") == url and (now_ist() - shared["at"]).total_seconds() < 120:
+            st.session_state["ip_data"] = shared["data"]
+            st.session_state["ip_last_sync"] = shared["at"]
+            return shared["data"]
         res = api_call({"action": "get_all"})
         if res.get("ok"):
             st.session_state["ip_data"] = res
             st.session_state["ip_last_sync"] = now_ist()
+            shared.update(url=url, data=res, at=now_ist())
         else:
             st.session_state.setdefault(
                 "ip_data",
@@ -811,6 +825,35 @@ def build_final_bill_html(
     lab_bal_v = max(0, lab_tot_v - lab_adv_v)
 
     col_span_mid = len(display_cols)
+    first_col = "DATE"
+    daywise_html = ""
+    if len(display_cols) > 10:
+        # Long stay: item totals on top, date-wise details below in blocks of 10 days
+        first_col = "PARTICULARS"
+        col_span_mid = 1
+        th_dates = "<th class='c'>NO. OF DAYS</th>"
+        col_tot_tds = "<th></th>"
+        body_rows = "".join(
+            f"<tr><td class='lbl-col'><strong>{lbl}</strong></td>"
+            f"<td class='c'>{sum(1 for d in display_cols if dmap.get(d, 0) > 0)}</td>"
+            f"<td class='r'><strong>{int(round(total)):,}</strong></td></tr>"
+            for _, lbl, dmap, total in non_zero_rows
+        )
+        daywise_html = "<div class='doc-badge' style='margin-top:14px;'>DATE-WISE DETAILS</div>"
+        for start in range(0, len(display_cols), 10):
+            days = display_cols[start:start + 10]
+            pad = "<td></td>" * (10 - len(days))
+            rows = "<tr><th class='lbl-col'>DATE</th>" + "".join(f"<th class='c'>{fmt_short_dot(d)}</th>" for d in days)
+            rows += pad.replace("td", "th") + "<th class='r'>TOTAL</th></tr>"
+            for _, lbl, dmap, _total in non_zero_rows:
+                part = sum(dmap.get(d, 0) for d in days)
+                if part > 0:
+                    cells = "".join(f"<td class='c'>{int(round(dmap[d])):,}</td>" if dmap.get(d, 0) > 0 else "<td></td>" for d in days)
+                    rows += f"<tr><td class='lbl-col'>{lbl}</td>{cells}{pad}<td class='r'><strong>{int(round(part)):,}</strong></td></tr>"
+            block_total = int(round(sum(mx["col_totals"][d] for d in days)))
+            cells = "".join(f"<th class='c'>{int(round(mx['col_totals'][d])):,}</th>" for d in days)
+            rows += f"<tr><th class='lbl-col'>DAY TOTAL</th>{cells}{pad.replace('td', 'th')}<th class='r'>{block_total:,}</th></tr>"
+            daywise_html += f"<table class='daywise'>{rows}</table>"
 
     disc_tr = ""
     if disc_v > 0:
@@ -1036,7 +1079,7 @@ def build_final_bill_html(
 
     <table class="matrix-tbl">
       <tr>
-        <th class="lbl-col">DATE</th>
+        <th class="lbl-col">{first_col}</th>
         {th_dates}
         <th class="r" style="width:12%;">TOTAL</th>
       </tr>
@@ -1049,6 +1092,7 @@ def build_final_bill_html(
       {disc_tr}
       {summary_html}
     </table>
+    {daywise_html}
 
     <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:26px;font-size:11px;">
       <div>
@@ -1169,6 +1213,7 @@ def render_print_html(title: str, body_html: str, logo_b64: str, show_footer_sig
       .r {{ text-align: right; white-space: nowrap; }}
       .c {{ text-align: center; white-space: nowrap; }}
       .sig {{ display: flex; justify-content: space-between; margin-top: 28px; font-size: 12px; font-weight: 700; }}
+      tr, table.daywise {{ break-inside: avoid; page-break-inside: avoid; }}
       @page {{
         size: auto;
         margin: 0mm;
@@ -1486,7 +1531,6 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
 st.markdown(
     """
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap');
       html, body, h1, h2, h3, h4, h5, input, textarea, button p, label p, [data-testid="stMarkdownContainer"] p {
         font-family: 'Figtree', 'Segoe UI', sans-serif !important;
       }
@@ -1510,6 +1554,10 @@ st.markdown(
       [data-testid="stForm"] { border-radius: 14px; }
       [data-testid="stMetric"] {
         border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: 10px 14px;
+      }
+      input::placeholder, textarea::placeholder {
+        color: #8b929c !important; -webkit-text-fill-color: #8b929c !important;
+        opacity: 0.42 !important; font-weight: 300 !important;
       }
       input:disabled, textarea:disabled { opacity: 1 !important; font-weight: 700 !important; }
       .bed-card {
@@ -2267,6 +2315,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     if missing_ref:
                         st.warning("Please select or enter the Referral Doctor Name before saving.")
                     else:
+                        batch_ops = []
                         saved_count = 0
                         total_bill_saved = 0
                         last_err = ""
@@ -2278,7 +2327,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                     custom_list.append(new_dr_to_save)
                                     st.session_state["custom_ref_doctors"] = custom_list
                                 safe_rk = "REF_DR_" + re.sub(r"[^A-Z0-9]+", "_", new_dr_to_save).strip("_")[:28]
-                                api_call({
+                                batch_ops.append({
                                     "action": "update_rate",
                                     "rate_key": safe_rk,
                                     "label": new_dr_to_save,
@@ -2294,7 +2343,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                             if not is_adv and not is_reg and (adv_v > 0 or bal_v > 0):
                                 note_full = f"{note_full} [Adv: ₹{adv_v:,}, Bal: ₹{bal_v:,}]"
 
-                            res = api_call(
+                            batch_ops.append(
                                 {
                                     "action": "add_entry",
                                     "entry_id": custom_eid,
@@ -2313,14 +2362,14 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                     "phonepe": pp_v,
                                     "staff_name": active_staff,
                                 },
-                                refresh_cache=(idx == len(per_charge_rows) - 1 and not is_reg),
                             )
+                            res = {"ok": True}  # real result comes from the batch below
                             if res.get("ok"):
                                 saved_count += 1
                                 total_bill_saved += bill_amt
                                 if is_reg and tot_v > 0:
                                     new_reg_total = int(round(num(cur_pt.get("reg_fee", 0)))) + tot_v
-                                    api_call({
+                                    batch_ops.append({
                                         "action": "update_patient",
                                         "ip_no": cur_pt["ip_no"],
                                         "new_ip_no": cur_pt["ip_no"],
@@ -2336,7 +2385,7 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                         "reg_fee": new_reg_total,
                                         "advance_paid": zint(cur_pt.get("advance_paid", 0)),
                                         "staff_name": active_staff,
-                                    }, refresh_cache=True)
+                                    })
                                 if is_adv and adv_v > 0:
                                     st.session_state["p2_adv_slip"] = {
                                         "receipt_title": "HOSPITAL ADVANCE RECEIPT",
@@ -2352,6 +2401,13 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                                     }
                             else:
                                 last_err = res.get("error", "Save failed")
+
+                        if batch_ops:
+                            res_b = api_call({"action": "batch", "ops": batch_ops}, refresh_cache=True)
+                            if not res_b.get("ok"):
+                                saved_count = sum(1 for o in batch_ops[: res_b.get("done", 0)] if o["action"] == "add_entry")
+                                last_err = res_b.get("error", "Save failed")
+                                st.session_state.pop("p2_adv_slip", None)
 
                         if saved_count == len(per_charge_rows):
                             st.session_state["entry_form_seq"] = entry_fk + 1
@@ -2444,17 +2500,13 @@ elif cur_page == "💉 Daily Charges & Room Shift":
 
                     with ac3:
                         if st.button("🗑️ Delete Selected", disabled=checked_led.empty, width="stretch", key=f"btn_led_del_{sel_ip}"):
-                            del_ok = 0
-                            for idx_r, row_r in checked_led.iterrows():
-                                eid_r = str(row_r["Entry ID"])
-                                res_d = api_call({
-                                    "action": "delete_row",
-                                    "sheet_name": "IP_Entries",
-                                    "ref_id": eid_r,
-                                    "hard_delete": True,
-                                }, refresh_cache=(idx_r == checked_led.index[-1]))
-                                if res_d.get("ok"):
-                                    del_ok += 1
+                            res_d = api_call({"action": "batch", "ops": [
+                                {"action": "delete_row", "sheet_name": "IP_Entries", "ref_id": str(row_r["Entry ID"])}
+                                for _, row_r in checked_led.iterrows()
+                            ]}, refresh_cache=True)
+                            del_ok = res_d.get("done", 0)
+                            if not res_d.get("ok"):
+                                st.error(f"Deleted {del_ok}. Error: {res_d.get('error')}")
                             if del_ok:
                                 st.session_state.pop("led_edit_ids", None)
                                 st.success(f"Deleted {del_ok} selected row(s)!")
