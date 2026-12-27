@@ -842,6 +842,99 @@ def build_final_bill_html(
             <th class="r">{hosp_bal_v:,}</th>
           </tr>
         """
+    elif bill_mode == "ESTIMATE":
+        gross_tot_v = hosp_net_v + med_tot_v + lab_tot_v
+        grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
+        net_bal_v = hosp_bal_v + med_bal_v + lab_bal_v
+        gap_tr = f"<tr><td colspan='{col_span_mid + 2}' style='height:9px;background:#e2e8f0;padding:0;'></td></tr>"
+
+        summary_html = f"""
+          <tr>
+            <td class="lbl-col"><strong>TOTAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_net_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{hosp_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <td class="lbl-col"><strong>MEDICINE TOTAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{med_tot_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{med_adv_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{med_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <td class="lbl-col"><strong>LAB TOTAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{lab_tot_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{lab_adv_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{lab_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <th class="lbl-col">TOTAL AMOUNT:(HOSPITAL,MEDICINE,LAB)</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:10.5px;font-weight:700;">
+              {amount_to_words_inr(gross_tot_v)}
+            </td>
+            <th class="r">{gross_tot_v:,}</th>
+          </tr>
+          <tr>
+            <th class="lbl-col">TOTAL BALANCE AMOUNT:(HOSPITAL, MEDICINE , LAB)</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:10.5px;font-weight:700;">
+              (PAID: ₹{grand_paid_v:,})
+            </td>
+            <th class="r">{net_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <td class="lbl-col"><strong>HOSPITAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_bal_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>MEDICINE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{med_bal_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>LAB AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{lab_bal_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">TOTAL BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:10.5px;font-weight:700;">
+              {amount_to_words_inr(net_bal_v)}
+            </td>
+            <th class="r">{net_bal_v:,}</th>
+          </tr>
+        """
     else:
         gross_tot_v = hosp_net_v + med_tot_v + lab_tot_v
         grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
@@ -881,47 +974,6 @@ def build_final_bill_html(
               </tr>
             """
 
-        est_dept_bal_rows = ""
-        if bill_mode == "ESTIMATE":
-            est_dept_bal_rows += f"""
-              <tr>
-                <td class="lbl-col"><strong>HOSPITAL ADVANCE PAID</strong></td>
-                <td colspan="{col_span_mid}"></td>
-                <td class="r"><strong>{hosp_adv_v:,}</strong></td>
-              </tr>
-              <tr>
-                <td class="lbl-col"><strong>HOSPITAL BALANCE DUE</strong></td>
-                <td colspan="{col_span_mid}"></td>
-                <td class="r"><strong>{hosp_bal_v:,}</strong></td>
-              </tr>
-            """
-            if med_tot_v > 0 or med_adv_v > 0:
-                est_dept_bal_rows += f"""
-                  <tr>
-                    <td class="lbl-col"><strong>MEDICINE ADVANCE PAID</strong></td>
-                    <td colspan="{col_span_mid}"></td>
-                    <td class="r"><strong>{med_adv_v:,}</strong></td>
-                  </tr>
-                  <tr>
-                    <td class="lbl-col"><strong>MEDICINE BALANCE DUE</strong></td>
-                    <td colspan="{col_span_mid}"></td>
-                    <td class="r"><strong>{med_bal_v:,}</strong></td>
-                  </tr>
-                """
-            if lab_tot_v > 0 or lab_adv_v > 0:
-                est_dept_bal_rows += f"""
-                  <tr>
-                    <td class="lbl-col"><strong>LAB ADVANCE PAID</strong></td>
-                    <td colspan="{col_span_mid}"></td>
-                    <td class="r"><strong>{lab_adv_v:,}</strong></td>
-                  </tr>
-                  <tr>
-                    <td class="lbl-col"><strong>LAB BALANCE DUE</strong></td>
-                    <td colspan="{col_span_mid}"></td>
-                    <td class="r"><strong>{lab_bal_v:,}</strong></td>
-                  </tr>
-                """
-
         summary_html = f"""
           {dept_rows}
           <tr>
@@ -932,7 +984,6 @@ def build_final_bill_html(
             <th class="r">{gross_tot_v:,}</th>
           </tr>
           {ins_appr_row}
-          {est_dept_bal_rows}
           <tr>
             <td class="lbl-col"><strong>TOTAL PAID BY PATIENT</strong></td>
             <td colspan="{col_span_mid}"></td>
@@ -1254,22 +1305,46 @@ def generate_final_bill_excel(
         if ins_appr_v > 0:
             summary_blocks.append(("INSURANCE APPROVED AMOUNT (CASHLESS)", ins_appr_v, ""))
         if "ESTIMATE" in bill_title.upper():
-            summary_blocks.append(("HOSPITAL ADVANCE PAID", hosp_adv_v, ""))
-            summary_blocks.append(("HOSPITAL BALANCE DUE", hosp_bal_v, ""))
-            if med_tot_v > 0 or med_adv_v > 0:
-                summary_blocks.append(("MEDICINE ADVANCE PAID", med_adv_v, ""))
-                summary_blocks.append(("MEDICINE BALANCE DUE", max(0, med_tot_v - med_adv_v), ""))
-            if lab_tot_v > 0 or lab_adv_v > 0:
-                summary_blocks.append(("LAB ADVANCE PAID", lab_adv_v, ""))
-                summary_blocks.append(("LAB BALANCE DUE", max(0, lab_tot_v - lab_adv_v), ""))
-        summary_blocks.append(("TOTAL PAID BY PATIENT", grand_paid_v, ""))
-        summary_blocks.append(("NET BALANCE DUE", net_bal_v, ""))
+            med_bal_v = max(0, med_tot_v - med_adv_v)
+            lab_bal_v = max(0, lab_tot_v - lab_adv_v)
+            est_net_bal = hosp_bal_v + med_bal_v + lab_bal_v
+            summary_blocks = [
+                ("TOTAL AMOUNT", hosp_net_v, ""),
+                ("ADVANCE AMOUNT", hosp_adv_v, ""),
+                ("BALANCE AMOUNT", hosp_bal_v, ""),
+                ("", None, ""),
+                ("MEDICINE TOTAL AMOUNT", med_tot_v, ""),
+                ("ADVANCE AMOUNT", med_adv_v, ""),
+                ("BALANCE AMOUNT", med_bal_v, ""),
+                ("", None, ""),
+                ("LAB TOTAL AMOUNT", lab_tot_v, ""),
+                ("ADVANCE AMOUNT", lab_adv_v, ""),
+                ("BALANCE AMOUNT", lab_bal_v, ""),
+                ("", None, ""),
+                ("TOTAL AMOUNT:(HOSPITAL,MEDICINE,LAB)", gross_tot_v, amount_to_words_inr(gross_tot_v)),
+                ("TOTAL BALANCE AMOUNT:(HOSPITAL, MEDICINE , LAB)", est_net_bal, f"(PAID: ₹{grand_paid_v:,})"),
+                ("", None, ""),
+                ("HOSPITAL AMOUNT", hosp_bal_v, ""),
+                ("MEDICINE AMOUNT", med_bal_v, ""),
+                ("LAB AMOUNT", lab_bal_v, ""),
+                ("TOTAL BALANCE AMOUNT", est_net_bal, amount_to_words_inr(est_net_bal)),
+            ]
+        else:
+            summary_blocks.append(("TOTAL PAID BY PATIENT", grand_paid_v, ""))
+            summary_blocks.append(("NET BALANCE DUE", net_bal_v, ""))
 
     if disc_v > 0:
         summary_blocks.insert(0, ("DOCTOR DISCOUNT", -disc_v, ""))
 
+    sep_fill = PatternFill("solid", fgColor="D9D9D9")
     for lbl, val, words_txt in summary_blocks:
         r_idx += 1
+        if lbl == "" and val is None:
+            ws.row_dimensions[r_idx].height = 8
+            for col_i in range(1, last_col_idx + 1):
+                ws.cell(r_idx, col_i).fill = sep_fill
+                ws.cell(r_idx, col_i).border = border_all
+            continue
         ws.cell(r_idx, 1, lbl).font = f_bold
         if last_col_idx > 2:
             ws.merge_cells(start_row=r_idx, start_column=2, end_row=r_idx, end_column=last_col_idx - 1)
