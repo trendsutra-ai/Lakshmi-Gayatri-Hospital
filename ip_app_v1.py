@@ -789,6 +789,330 @@ def build_final_bill_html(
     base_room_rate: float = 0.0,
     auth_staff: str = "",
     insurance_info: dict | None = None,
+) -> str:
+    room_disp = format_room_display(pt_obj, base_room_rate)
+    display_cols = list(mx["date_cols"])
+    ip_no_str = str(pt_obj.get("ip_no", "")).strip()
+    bill_no_str = f"FB-{ip_no_str}" if bill_mode != "ESTIMATE" else f"EST-{ip_no_str}"
+
+    th_dates = "".join(f"<th class='c'>{fmt_short_dot(dt)}</th>" for dt in display_cols)
+
+    non_zero_rows = [r for r in mx["active_rows"] if r[3] > 0]
+    body_rows = ""
+    for _, rlabel, dmap, rsum in non_zero_rows:
+        tds = ""
+        for dt in display_cols:
+            if dt and dmap.get(dt, 0) > 0:
+                tds += f"<td class='c'>{int(round(dmap[dt])):,}</td>"
+            else:
+                tds += "<td class='c'>&nbsp;</td>"
+        body_rows += f"<tr><td class='lbl-col'><strong>{rlabel}</strong></td>{tds}<td class='r'><strong>{int(round(rsum)):,}</strong></td></tr>"
+
+    col_tot_tds = "".join(
+        f"<th class='c'>{int(round(mx['col_totals'][dt])):,}</th>"
+        for dt in display_cols
+    )
+    hosp_tot_v = int(round(mx["hosp_total"]))
+    hosp_adv_v = int(round(mx["hosp_advance"]))
+    disc_v = int(round(max(0.0, disc_a)))
+    hosp_net_v = max(0, hosp_tot_v - disc_v)
+    hosp_bal_v = max(0, hosp_net_v - hosp_adv_v)
+
+    med_tot_v = int(round(mx["med_total"]))
+    med_adv_v = int(round(mx["med_adv"]))
+    med_bal_v = max(0, med_tot_v - med_adv_v)
+
+    lab_tot_v = int(round(mx["lab_total"]))
+    lab_adv_v = int(round(mx["lab_adv"]))
+    lab_bal_v = max(0, lab_tot_v - lab_adv_v)
+
+    col_span_mid = len(display_cols)
+    first_col = "DATE"
+    daywise_html = ""
+    if len(display_cols) > 10:
+        # Long stay: item totals on top, date-wise details below in blocks of 10 days
+        first_col = "PARTICULARS"
+        col_span_mid = 1
+        th_dates = "<th class='c'>NO. OF DAYS</th>"
+        col_tot_tds = "<th></th>"
+        body_rows = "".join(
+            f"<tr><td class='lbl-col'><strong>{lbl}</strong></td>"
+            f"<td class='c'>{sum(1 for d in display_cols if dmap.get(d, 0) > 0)}</td>"
+            f"<td class='r'><strong>{int(round(total)):,}</strong></td></tr>"
+            for _, lbl, dmap, total in non_zero_rows
+        )
+        daywise_html = "<div class='doc-badge' style='margin-top:14px;'>DATE-WISE DETAILS</div>"
+        for start in range(0, len(display_cols), 10):
+            days = display_cols[start:start + 10]
+            pad = "<td></td>" * (10 - len(days))
+            rows = "<tr><th class='lbl-col'>DATE</th>" + "".join(f"<th class='c'>{fmt_short_dot(d)}</th>" for d in days)
+            rows += pad.replace("td", "th") + "<th class='r'>TOTAL</th></tr>"
+            for _, lbl, dmap, _total in non_zero_rows:
+                part = sum(dmap.get(d, 0) for d in days)
+                if part > 0:
+                    cells = "".join(f"<td class='c'>{int(round(dmap[d])):,}</td>" if dmap.get(d, 0) > 0 else "<td></td>" for d in days)
+                    rows += f"<tr><td class='lbl-col'>{lbl}</td>{cells}{pad}<td class='r'><strong>{int(round(part)):,}</strong></td></tr>"
+            block_total = int(round(sum(mx["col_totals"][d] for d in days)))
+            cells = "".join(f"<th class='c'>{int(round(mx['col_totals'][d])):,}</th>" for d in days)
+            rows += f"<tr><th class='lbl-col'>DAY TOTAL</th>{cells}{pad.replace('td', 'th')}<th class='r'>{block_total:,}</th></tr>"
+            daywise_html += f"<table class='daywise'>{rows}</table>"
+
+    disc_tr = ""
+    if disc_v > 0:
+        disc_tr = f"<tr><td class='lbl-col'><strong>DOCTOR DISCOUNT</strong></td><td colspan='{col_span_mid}'></td><td class='r'><strong>- {disc_v:,}</strong></td></tr>"
+
+    ins = insurance_info or {}
+    is_ins_mode = (bill_mode == "INSURANCE")
+    ins_approved_v = int(round(max(0.0, num(ins.get("approved_amount", 0))))) if is_ins_mode else 0
+
+    if bill_mode == "ESTIMATE":
+        title_badge = "ESTIMATE BILL"
+    elif is_ins_mode:
+        title_badge = "INSURANCE FINAL BILL"
+    else:
+        title_badge = "FINAL BILL"
+
+    now_str = now_ist()
+
+    # Optional Insurance / TPA Header Strip
+    ins_meta_rows = ""
+    if is_ins_mode:
+        tpa_nm = str(ins.get("tpa_name", "")).strip().upper() or "-"
+        pol_no = str(ins.get("policy_no", "")).strip().upper() or "-"
+        clm_id = str(ins.get("claim_id", "")).strip().upper() or "-"
+        ins_meta_rows = f"""
+        <tr>
+          <td><strong>INSURANCE / TPA:</strong> {tpa_nm}</td>
+          <td><strong>POLICY NO:</strong> {pol_no}</td>
+          <td class="r"><strong>CLAIM / PRE-AUTH ID:</strong> {clm_id}</td>
+        </tr>
+        """
+
+    # Clean single summary block (NO duplicate bottom summary rows; Amount in Words directly on Grand Total row!)
+    if bill_mode == "HOSPITAL_ONLY":
+        summary_html = f"""
+          <tr>
+            <th class="lbl-col">GRAND TOTAL AMOUNT (HOSPITAL)</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:11px;font-weight:700;">
+              {amount_to_words_inr(hosp_net_v)}
+            </td>
+            <th class="r">{hosp_net_v:,}</th>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>TOTAL PAID BY PATIENT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">NET BALANCE DUE</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{hosp_bal_v:,}</th>
+          </tr>
+        """
+    elif bill_mode == "ESTIMATE":
+        gross_tot_v = hosp_net_v + med_tot_v + lab_tot_v
+        grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
+        net_bal_v = hosp_bal_v + med_bal_v + lab_bal_v
+        gap_tr = f"<tr><td colspan='{col_span_mid + 2}' style='height:9px;background:#e2e8f0;padding:0;'></td></tr>"
+
+        summary_html = f"""
+          <tr>
+            <td class="lbl-col"><strong>TOTAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_net_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_adv_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{hosp_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <td class="lbl-col"><strong>MEDICINE TOTAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{med_tot_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{med_adv_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{med_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <td class="lbl-col"><strong>LAB TOTAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{lab_tot_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>ADVANCE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{lab_adv_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{lab_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <th class="lbl-col">TOTAL AMOUNT:(HOSPITAL,MEDICINE,LAB)</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:10.5px;font-weight:700;">
+              {amount_to_words_inr(gross_tot_v)}
+            </td>
+            <th class="r">{gross_tot_v:,}</th>
+          </tr>
+          <tr>
+            <th class="lbl-col">TOTAL BALANCE AMOUNT:(HOSPITAL, MEDICINE , LAB)</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:10.5px;font-weight:700;">
+              (PAID: ₹{grand_paid_v:,})
+            </td>
+            <th class="r">{net_bal_v:,}</th>
+          </tr>
+          {gap_tr}
+          <tr>
+            <td class="lbl-col"><strong>HOSPITAL AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_bal_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>MEDICINE AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{med_bal_v:,}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl-col"><strong>LAB AMOUNT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{lab_bal_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">TOTAL BALANCE AMOUNT</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:10.5px;font-weight:700;">
+              {amount_to_words_inr(net_bal_v)}
+            </td>
+            <th class="r">{net_bal_v:,}</th>
+          </tr>
+        """
+    else:
+        gross_tot_v = hosp_net_v + med_tot_v + lab_tot_v
+        grand_paid_v = hosp_adv_v + med_adv_v + lab_adv_v
+        net_bal_v = max(0, gross_tot_v - ins_approved_v - grand_paid_v)
+
+        dept_rows = f"""
+          <tr>
+            <td class="lbl-col"><strong>HOSPITAL CHARGES (NET)</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{hosp_net_v:,}</strong></td>
+          </tr>
+        """
+        if med_tot_v > 0 or med_adv_v > 0:
+            dept_rows += f"""
+              <tr>
+                <td class="lbl-col"><strong>MEDICINE CHARGES</strong></td>
+                <td colspan="{col_span_mid}"></td>
+                <td class="r"><strong>{med_tot_v:,}</strong></td>
+              </tr>
+            """
+        if lab_tot_v > 0 or lab_adv_v > 0:
+            dept_rows += f"""
+              <tr>
+                <td class="lbl-col"><strong>LAB / INVESTIGATION CHARGES</strong></td>
+                <td colspan="{col_span_mid}"></td>
+                <td class="r"><strong>{lab_tot_v:,}</strong></td>
+              </tr>
+            """
+
+        ins_appr_row = ""
+        if is_ins_mode or ins_approved_v > 0:
+            ins_appr_row = f"""
+              <tr>
+                <td class="lbl-col"><strong>INSURANCE APPROVED AMOUNT (CASHLESS)</strong></td>
+                <td colspan="{col_span_mid}"></td>
+                <td class="r"><strong>{ins_approved_v:,}</strong></td>
+              </tr>
+            """
+
+        summary_html = f"""
+          {dept_rows}
+          <tr>
+            <th class="lbl-col">GROSS TOTAL AMOUNT</th>
+            <td colspan="{col_span_mid}" style="text-align:center;font-size:11px;font-weight:700;">
+              {amount_to_words_inr(gross_tot_v)}
+            </td>
+            <th class="r">{gross_tot_v:,}</th>
+          </tr>
+          {ins_appr_row}
+          <tr>
+            <td class="lbl-col"><strong>TOTAL PAID BY PATIENT</strong></td>
+            <td colspan="{col_span_mid}"></td>
+            <td class="r"><strong>{grand_paid_v:,}</strong></td>
+          </tr>
+          <tr>
+            <th class="lbl-col">NET BALANCE DUE</th>
+            <td colspan="{col_span_mid}"></td>
+            <th class="r">{net_bal_v:,}</th>
+          </tr>
+        """
+
+    bill_html = f"""
+    <div class="doc-badge">{title_badge}</div>
+    <table class="meta-tbl">
+      <tr>
+        <td><strong>NAME:</strong> {str(pt_obj.get('patient_name', '')).upper()}</td>
+        <td><strong>AGE/SEX:</strong> {str(pt_obj.get('age_sex', '')).upper()}</td>
+        <td class="r"><strong>IPNO:</strong> {ip_no_str} &nbsp;|&nbsp; <strong>BILL NO:</strong> {bill_no_str}</td>
+      </tr>
+      <tr>
+        <td><strong>DATE OF ADMISSION:</strong> {fmt_ordinal_date(pt_obj.get('admit_date', ''))}</td>
+        <td><strong>ROOM NO:</strong> {room_disp}</td>
+        <td class="r"><strong>DATE OF DISCHARGE:</strong> {fmt_ordinal_date(dis_d)}</td>
+      </tr>
+      {ins_meta_rows}
+    </table>
+
+    <table class="matrix-tbl">
+      <tr>
+        <th class="lbl-col">{first_col}</th>
+        {th_dates}
+        <th class="r" style="width:12%;">TOTAL</th>
+      </tr>
+      {body_rows}
+      <tr>
+        <th class="lbl-col">SUBTOTAL (HOSPITAL)</th>
+        {col_tot_tds}
+        <th class="r">{hosp_tot_v:,}</th>
+      </tr>
+      {disc_tr}
+      {summary_html}
+    </table>
+    {daywise_html}
+
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:26px;font-size:11px;">
+      <div>
+        <strong>PRINTED DATE:</strong> {now_str.strftime('%d.%m.%Y')} &nbsp;|&nbsp;
+        <strong>TIME:</strong> {now_str.strftime('%I:%M %p')}<br/>
+        <strong>PREPARED BY:</strong> {str(auth_staff or 'RECEPTION').upper()}
+      </div>
+      <div style="text-align:center;min-width:230px;">
+        <div style="height:42px;"></div>
+        <div style="border-top:1px solid #111827;padding-top:4px;font-weight:800;font-size:11.5px;">
+          Authorized Signatory &amp; Hospital Stamp
+        </div>
+      </div>
+    </div>
+    """
+    return merge_blank_middle(bill_html)
+
+
 def build_breakup_bill_html(pt_obj: dict, bill_date: str, breakup_items: list) -> str:
     rows_html = ""
     grand_tot = 0.0
