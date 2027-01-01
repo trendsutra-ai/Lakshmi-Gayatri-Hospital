@@ -262,14 +262,16 @@ def api_call(payload: dict, refresh_cache: bool = False):
         payload = dict(payload)
         payload["return_all"] = True
     try:
-        r = get_http_session().post(url, json=payload, timeout=(6, 15))
+        r = get_http_session().post(url, json=payload, timeout=(5, 12))
         r.raise_for_status()
         res = r.json()
         if payload.get("action") != "get_all":
             get_shared_store().clear()  # data changed: drop the shared copy
         if res.get("ok") and "data" in res:
+            now_t = now_ist()
             st.session_state["ip_data"] = res["data"]
-            st.session_state["ip_last_sync"] = now_ist()
+            st.session_state["ip_last_sync"] = now_t
+            get_shared_store().update(url=url, data=res["data"], at=now_t)
         return res
     except requests.exceptions.Timeout:
         return {"ok": False, "error": "Server timeout (Apps Script slow). Click Sync to retry."}
@@ -1534,14 +1536,41 @@ st.markdown(
       html, body, h1, h2, h3, h4, h5, input, textarea, button p, label p, [data-testid="stMarkdownContainer"] p {
         font-family: 'Figtree', 'Segoe UI', sans-serif !important;
       }
-      header[data-testid="stHeader"] { background: transparent !important; }
+      header[data-testid="stHeader"] {
+        background: transparent !important;
+        pointer-events: none !important;
+        z-index: 99999 !important;
+      }
       [data-testid="stToolbarActions"], button[data-testid="stBaseButton-header"],
       .stAppDeployButton, [data-testid="stDecoration"], footer, #MainMenu { display: none !important; }
+      /* Move Streamlit status / running / saving widget from top-right to left side of banner */
+      [data-testid="stStatusWidget"] {
+        position: fixed !important;
+        top: 22px !important;
+        left: 22px !important;
+        right: auto !important;
+        z-index: 100000 !important;
+        background: #ffffff !important;
+        color: #0f4c5c !important;
+        border: 2px solid #e5484d !important;
+        border-radius: 10px !important;
+        padding: 4px 10px !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+        pointer-events: auto !important;
+      }
+      [data-testid="stStatusWidget"] label,
+      [data-testid="stStatusWidget"] span,
+      [data-testid="stStatusWidget"] div,
+      [data-testid="stStatusWidget"] button {
+        color: #0f4c5c !important;
+        font-weight: 700 !important;
+      }
       .block-container { padding-top: 1.2rem !important; padding-bottom: 1.5rem !important; max-width: 1320px; }
       .hosp-banner {
         display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-        background: #0f4c5c; border-radius: 16px; padding: 14px 20px; margin-bottom: 14px;
+        background: #0f4c5c; border-radius: 16px; padding: 14px 20px 14px 145px; margin-bottom: 14px;
         border-bottom: 4px solid #e5484d;
+        position: relative;
       }
       .hosp-name { font-size: clamp(19px, 2.6vw, 28px); font-weight: 800; color: #fff; line-height: 1.2; }
       .hosp-addr { font-size: 12.5px; color: #cfe8ec; margin-top: 3px; }
@@ -2147,47 +2176,49 @@ elif cur_page == "💉 Daily Charges & Room Shift":
                     ac_flag = bool(is_sh_deluxe or (sh_ac and is_sh_single))
                     sh_cat = f"{clean_category(new_rm_obj.get('category'))}{' (A/C)' if ac_flag else ''}"
                     sh_eid = make_ip_entry_id(cur_pt["ip_no"], entries, 0)
-                    res_e = api_call({
-                        "action": "add_entry",
-                        "entry_id": sh_eid,
-                        "custom_entry_id": sh_eid,
-                        "date": fmt_ddmmyyyy(sh_dt),
-                        "ip_no": cur_pt["ip_no"],
-                        "patient_name": cur_pt["patient_name"],
-                        "unit_id": new_rm_no,
-                        "entry_type": "Room Shift",
-                        "description": f"Shifted to Room {new_rm_no} ({sh_cat}) @ ₹{final_sh_rate}/day",
-                        "unit_basis": "Per Day",
-                        "qty_val": 1,
-                        "rate": final_sh_rate,
-                        "amount": final_sh_rate,
-                        "cash": 0,
-                        "phonepe": 0,
-                        "staff_name": active_staff,
-                    })
-                    res_p = api_call({
-                        "action": "update_patient",
-                        "ip_no": cur_pt["ip_no"],
-                        "new_ip_no": cur_pt["ip_no"],
-                        "patient_name": cur_pt["patient_name"],
-                        "age_sex": cur_pt.get("age_sex", ""),
-                        "phone": cur_pt.get("phone", ""),
-                        "address": cur_pt.get("address", ""),
-                        "aadhar_no": cur_pt.get("aadhar_no", ""),
-                        "unit_id": new_rm_no,
-                        "room_category": sh_cat,
-                        "is_ac": ac_flag,
-                        "doctor_name": cur_pt.get("doctor_name", ""),
-                        "daily_rate_snapshot": final_sh_rate,
-                        "reg_fee": zint(cur_pt.get("reg_fee", 0)),
-                        "advance_paid": zint(cur_pt.get("advance_paid", 0)),
-                        "staff_name": active_staff,
-                    }, refresh_cache=True)
-                    if res_e.get("ok") and res_p.get("ok"):
+                    res_sh = api_call({"action": "batch", "ops": [
+                        {
+                            "action": "add_entry",
+                            "entry_id": sh_eid,
+                            "custom_entry_id": sh_eid,
+                            "date": fmt_ddmmyyyy(sh_dt),
+                            "ip_no": cur_pt["ip_no"],
+                            "patient_name": cur_pt["patient_name"],
+                            "unit_id": new_rm_no,
+                            "entry_type": "Room Shift",
+                            "description": f"Shifted to Room {new_rm_no} ({sh_cat}) @ ₹{final_sh_rate}/day",
+                            "unit_basis": "Per Day",
+                            "qty_val": 1,
+                            "rate": final_sh_rate,
+                            "amount": final_sh_rate,
+                            "cash": 0,
+                            "phonepe": 0,
+                            "staff_name": active_staff,
+                        },
+                        {
+                            "action": "update_patient",
+                            "ip_no": cur_pt["ip_no"],
+                            "new_ip_no": cur_pt["ip_no"],
+                            "patient_name": cur_pt["patient_name"],
+                            "age_sex": cur_pt.get("age_sex", ""),
+                            "phone": cur_pt.get("phone", ""),
+                            "address": cur_pt.get("address", ""),
+                            "aadhar_no": cur_pt.get("aadhar_no", ""),
+                            "unit_id": new_rm_no,
+                            "room_category": sh_cat,
+                            "is_ac": ac_flag,
+                            "doctor_name": cur_pt.get("doctor_name", ""),
+                            "daily_rate_snapshot": final_sh_rate,
+                            "reg_fee": zint(cur_pt.get("reg_fee", 0)),
+                            "advance_paid": zint(cur_pt.get("advance_paid", 0)),
+                            "staff_name": active_staff,
+                        },
+                    ]}, refresh_cache=True)
+                    if res_sh.get("ok"):
                         st.success(f"Room shifted to **{new_rm_no} ({sh_cat})** @ **₹{final_sh_rate:,}/day** from {fmt_ddmmyyyy(sh_dt)}.")
                         st.rerun()
                     else:
-                        st.error(res_p.get("error") or res_e.get("error"))
+                        st.error(res_sh.get("error"))
 
             charge_options = [
                 "Registration Fee",
@@ -3092,16 +3123,16 @@ elif cur_page == "💸 Expenditure & Handover":
 
         with ec2:
             if st.button("🗑️ Delete Selected", disabled=checked_ex_day.empty, width="stretch", key="btn_del_ex_day"):
-                del_cnt = 0
-                for idx_r, r_ex in checked_ex_day.iterrows():
-                    res_d = api_call({
+                res_d = api_call({"action": "batch", "ops": [
+                    {
                         "action": "delete_row",
                         "sheet_name": "IP_Expenses",
                         "ref_id": str(r_ex["Exp ID"]),
                         "hard_delete": True,
-                    }, refresh_cache=(idx_r == checked_ex_day.index[-1]))
-                    if res_d.get("ok"):
-                        del_cnt += 1
+                    }
+                    for _, r_ex in checked_ex_day.iterrows()
+                ]}, refresh_cache=True)
+                del_cnt = res_d.get("done", 0)
                 if del_cnt:
                     st.session_state.pop("day_ex_edit_ids", None)
                     st.success(f"Deleted {del_cnt} expenditure row(s)!")
