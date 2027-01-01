@@ -830,33 +830,8 @@ def build_final_bill_html(
     first_col = "DATE"
     daywise_html = ""
     if len(display_cols) > 10:
-        # Long stay: item totals on top, date-wise details below in blocks of 10 days
-        first_col = "PARTICULARS"
-        col_span_mid = 1
-        th_dates = "<th class='c'>NO. OF DAYS</th>"
-        col_tot_tds = "<th></th>"
-        body_rows = "".join(
-            f"<tr><td class='lbl-col'><strong>{lbl}</strong></td>"
-            f"<td class='c'>{sum(1 for d in display_cols if dmap.get(d, 0) > 0)}</td>"
-            f"<td class='r'><strong>{int(round(total)):,}</strong></td></tr>"
-            for _, lbl, dmap, total in non_zero_rows
-        )
-        daywise_html = "<div class='doc-badge' style='margin-top:14px;'>DATE-WISE DETAILS</div>"
-        for start in range(0, len(display_cols), 10):
-            days = display_cols[start:start + 10]
-            pad = "<td></td>" * (10 - len(days))
-            rows = "<tr><th class='lbl-col'>DATE</th>" + "".join(f"<th class='c'>{fmt_short_dot(d)}</th>" for d in days)
-            rows += pad.replace("td", "th") + "<th class='r'>TOTAL</th></tr>"
-            for _, lbl, dmap, _total in non_zero_rows:
-                part = sum(dmap.get(d, 0) for d in days)
-                if part > 0:
-                    cells = "".join(f"<td class='c'>{int(round(dmap[d])):,}</td>" if dmap.get(d, 0) > 0 else "<td></td>" for d in days)
-                    rows += f"<tr><td class='lbl-col'>{lbl}</td>{cells}{pad}<td class='r'><strong>{int(round(part)):,}</strong></td></tr>"
-            block_total = int(round(sum(mx["col_totals"][d] for d in days)))
-            cells = "".join(f"<th class='c'>{int(round(mx['col_totals'][d])):,}</th>" for d in days)
-            rows += f"<tr><th class='lbl-col'>DAY TOTAL</th>{cells}{pad.replace('td', 'th')}<th class='r'>{block_total:,}</th></tr>"
-            daywise_html += f"<table class='daywise'>{rows}</table>"
-
+        # Keep a single unified date-wise matrix table (same format as v12)
+        daywise_html = ""
     disc_tr = ""
     if disc_v > 0:
         disc_tr = f"<tr><td class='lbl-col'><strong>DOCTOR DISCOUNT</strong></td><td colspan='{col_span_mid}'></td><td class='r'><strong>- {disc_v:,}</strong></td></tr>"
