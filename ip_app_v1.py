@@ -1673,10 +1673,336 @@ if top3.button("🚪 Logout", width="stretch"):
     del st.session_state["locked_staff"]
     st.rerun()
 
+
+
+# ==============================================================================
+# DISCHARGE SUMMARY, DISCHARGE MEDICINES & IP-NAME FOLDER ZIP EXPORT
+# ==============================================================================
+DEFAULT_DISCHARGE_MEDICINES = [
+    {"medicine": "Tab. Pan-D (Pantoprazole 40mg + Domperidone 30mg)", "dosage": "1-0-0", "timing": "Before Breakfast", "duration": "7 Days", "notes": "Acidity prophylaxis"},
+    {"medicine": "Tab. Augmentin 625 Duo (Amoxycillin + Clavulanate)", "dosage": "1-0-1", "timing": "After Food", "duration": "5 Days", "notes": "Antibiotic course"},
+    {"medicine": "Tab. Dolo 650 (Paracetamol 650mg)", "dosage": "SOS", "timing": "After Food", "duration": "3 Days", "notes": "For fever / body pains"},
+    {"medicine": "Cap. B-Complex / Multivitamin", "dosage": "0-1-0", "timing": "After Lunch", "duration": "15 Days", "notes": "Recovery support"},
+    {"medicine": "Syp. Cremaffin Plus", "dosage": "10 ml", "timing": "At Bedtime", "duration": "5 Days", "notes": "If constipation"},
+]
+
+def _safe_folder_segment(val: str, fallback: str = "Patient") -> str:
+    cleaned = re.sub(r'[\\/:*?"<>|]+', "_", str(val or "").strip())
+    cleaned = re.sub(r"\s+", "_", cleaned).strip("_")
+    return cleaned or fallback
+
+def _get_patient_discharge_meds(ip_no: str) -> list:
+    store = st.session_state.setdefault("discharge_meds_by_ip", {})
+    key = str(ip_no or "").strip()
+    if key not in store:
+        store[key] = [dict(row) for row in DEFAULT_DISCHARGE_MEDICINES]
+    return store[key]
+
+def _get_patient_summary_data(pt: dict) -> dict:
+    ip_no = str(pt.get("ip_no", "")).strip()
+    store = st.session_state.setdefault("discharge_summary_by_ip", {})
+    if ip_no not in store:
+        store[ip_no] = {
+            "diagnosis": str(pt.get("diagnosis", "") or ""),
+            "discharge_summary": str(pt.get("discharge_summary", "") or ""),
+            "follow_up_date": str(pt.get("follow_up_date", "") or ""),
+            "condition_at_discharge": "Stable / Improved",
+            "diet_advice": "Soft, balanced, easily digestible diet; adequate oral hydration.",
+            "special_instructions": "Attend OPD review on follow-up date or earlier if fever, breathlessness, or severe pain recurs.",
+        }
+    return store[ip_no]
+
+def _build_patient_folder_zip(pt: dict, entries_df, meds: list, summary: dict) -> tuple[bytes, str]:
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from docx import Document
+    from docx.shared import Inches, Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    ip_no = str(pt.get("ip_no", "IP")).strip()
+    pt_name = str(pt.get("patient_name", "Patient")).strip()
+    folder_name = f"{_safe_folder_segment(ip_no, 'IP')}_{_safe_folder_segment(pt_name, 'Patient')}"
+
+    # --- 1. Build Excel (.xlsx) ---
+    wb = openpyxl.Workbook()
+    ws_sum = wb.active
+    ws_sum.title = "Discharge_Summary"
+    hdr_fill = PatternFill("solid", fgColor="0B3D91")
+    sub_fill = PatternFill("solid", fgColor="E8EEF8")
+    hdr_font = Font(color="FFFFFF", bold=True, size=11)
+    thin = Side(style="thin", color="CBD5E1")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    ws_sum.merge_cells("A1:D1")
+    ws_sum["A1"] = "LAKSHMI GAYATRI CLINIC & IP — DISCHARGE RECORD"
+    ws_sum["A1"].fill = hdr_fill
+    ws_sum["A1"].font = Font(color="FFFFFF", bold=True, size=13)
+    ws_sum["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws_sum.row_dimensions[1].height = 28
+
+    meta_rows = [
+        ("IP Number", ip_no, "Doctor", "DR. K V RAM KUMAR MD"),
+        ("Patient Name", pt_name, "Age / Sex", str(pt.get("age_sex", ""))),
+        ("Room / Unit", str(pt.get("unit_id", "")), "Phone", str(pt.get("phone", ""))),
+        ("Admit Date", str(pt.get("admit_date", "")), "Discharge Date", str(pt.get("discharge_date", "") or "Pending")),
+        ("Diagnosis", summary.get("diagnosis", ""), "Follow-up Date", summary.get("follow_up_date", "")),
+        ("Condition", summary.get("condition_at_discharge", ""), "Status", str(pt.get("status", ""))),
+    ]
+    for r_idx, (k1, v1, k2, v2) in enumerate(meta_rows, start=3):
+        ws_sum.cell(r_idx, 1, k1).fill = sub_fill
+        ws_sum.cell(r_idx, 1).font = Font(bold=True)
+        ws_sum.cell(r_idx, 2, v1)
+        ws_sum.cell(r_idx, 3, k2).fill = sub_fill
+        ws_sum.cell(r_idx, 3).font = Font(bold=True)
+        ws_sum.cell(r_idx, 4, v2)
+        for c in range(1, 5):
+            ws_sum.cell(r_idx, c).border = border
+            ws_sum.cell(r_idx, c).alignment = Alignment(wrap_text=True, vertical="top")
+
+    ws_sum.cell(10, 1, "Clinical Summary").font = Font(bold=True)
+    ws_sum.merge_cells("B10:D10")
+    ws_sum["B10"] = summary.get("discharge_summary", "")
+    ws_sum["B10"].alignment = Alignment(wrap_text=True, vertical="top")
+    ws_sum.row_dimensions[10].height = 60
+
+    ws_sum.cell(11, 1, "Diet & Advice").font = Font(bold=True)
+    ws_sum.merge_cells("B11:D11")
+    ws_sum["B11"] = f"{summary.get('diet_advice', '')} | {summary.get('special_instructions', '')}"
+    ws_sum["B11"].alignment = Alignment(wrap_text=True, vertical="top")
+
+    for col_letter, width in [("A", 22), ("B", 34), ("C", 22), ("D", 34)]:
+        ws_sum.column_dimensions[col_letter].width = width
+
+    # Discharge Medicines Sheet
+    ws_med = wb.create_sheet("Discharge_Medicines")
+    med_headers = ["S.No", "Medicine", "Dosage", "Timing", "Duration", "Notes"]
+    ws_med.append(med_headers)
+    for c in range(1, len(med_headers) + 1):
+        cell = ws_med.cell(1, c)
+        cell.fill = hdr_fill
+        cell.font = hdr_font
+        cell.border = border
+    for i, m in enumerate(meds, start=1):
+        row_vals = [i, m.get("medicine", ""), m.get("dosage", ""), m.get("timing", ""), m.get("duration", ""), m.get("notes", "")]
+        ws_med.append(row_vals)
+        for c in range(1, len(med_headers) + 1):
+            ws_med.cell(i + 1, c).border = border
+            ws_med.cell(i + 1, c).alignment = Alignment(wrap_text=True, vertical="top")
+    for col_letter, width in [("A", 8), ("B", 46), ("C", 14), ("D", 20), ("E", 14), ("F", 28)]:
+        ws_med.column_dimensions[col_letter].width = width
+
+    # Billing Ledger Sheet
+    ws_bill = wb.create_sheet("Billing_Ledger")
+    bill_headers = ["Date", "Type", "Description", "Qty", "Rate", "Amount", "Cash", "PhonePe"]
+    ws_bill.append(bill_headers)
+    for c in range(1, len(bill_headers) + 1):
+        cell = ws_bill.cell(1, c)
+        cell.fill = hdr_fill
+        cell.font = hdr_font
+        cell.border = border
+    if entries_df is not None and not entries_df.empty:
+        for _, erow in entries_df.iterrows():
+            vals = [
+                str(erow.get("date", "")),
+                str(erow.get("entry_type", "")),
+                str(erow.get("description", "")),
+                str(erow.get("qty_val", "")),
+                str(erow.get("rate", "")),
+                str(erow.get("amount", "")),
+                str(erow.get("cash", "")),
+                str(erow.get("phonepe", "")),
+            ]
+            ws_bill.append(vals)
+    for col_letter, width in [("A", 14), ("B", 18), ("C", 36), ("D", 10), ("E", 12), ("F", 14), ("G", 12), ("H", 12)]:
+        ws_bill.column_dimensions[col_letter].width = width
+
+    xlsx_buf = io.BytesIO()
+    wb.save(xlsx_buf)
+    xlsx_bytes = xlsx_buf.getvalue()
+
+    # --- 2. Build Word (.docx) with A4 margins ---
+    doc = Document()
+    for sec in doc.sections:
+        sec.page_width = Inches(8.27)
+        sec.page_height = Inches(11.69)
+        sec.top_margin = Inches(0.65)
+        sec.bottom_margin = Inches(0.65)
+        sec.left_margin = Inches(0.7)
+        sec.right_margin = Inches(0.7)
+
+    title = doc.add_paragraph()
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run_t = title.add_run("LAKSHMI GAYATRI CLINIC & IP — DISCHARGE SUMMARY & BILL")
+    run_t.bold = True
+    run_t.font.size = Pt(14)
+    run_t.font.color.rgb = RGBColor(0x0B, 0x3D, 0x91)
+
+    sub = doc.add_paragraph()
+    sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    sub.add_run("Consultant: DR. K V RAM KUMAR MD  |  Akkayyapalem, Visakhapatnam - 530016").italic = True
+
+    tbl = doc.add_table(rows=4, cols=4)
+    tbl.style = "Table Grid"
+    grid_data = [
+        ("IP No", ip_no, "Patient Name", pt_name),
+        ("Age / Sex", str(pt.get("age_sex", "")), "Room / Unit", str(pt.get("unit_id", ""))),
+        ("Admit Date", str(pt.get("admit_date", "")), "Discharge Date", str(pt.get("discharge_date", "") or "Pending")),
+        ("Diagnosis", summary.get("diagnosis", ""), "Follow-up", summary.get("follow_up_date", "")),
+    ]
+    for r_i, row_tuple in enumerate(grid_data):
+        for c_i, val in enumerate(row_tuple):
+            cell = tbl.cell(r_i, c_i)
+            cell.text = str(val)
+            if c_i in (0, 2):
+                for p in cell.paragraphs:
+                    for run in p.runs:
+                        run.bold = True
+
+    doc.add_heading("Clinical Summary & Course", level=2)
+    doc.add_paragraph(summary.get("discharge_summary", "") or "-")
+
+    doc.add_heading("Discharge Medicines", level=2)
+    m_tbl = doc.add_table(rows=1, cols=5)
+    m_tbl.style = "Table Grid"
+    hdrs = ["#", "Medicine", "Dosage", "Timing", "Duration"]
+    for idx_h, h_text in enumerate(hdrs):
+        m_tbl.rows[0].cells[idx_h].text = h_text
+    for i, m in enumerate(meds, start=1):
+        cells = m_tbl.add_row().cells
+        cells[0].text = str(i)
+        cells[1].text = str(m.get("medicine", ""))
+        cells[2].text = str(m.get("dosage", ""))
+        cells[3].text = str(m.get("timing", ""))
+        cells[4].text = str(m.get("duration", ""))
+
+    doc.add_heading("Advice & Precautions", level=2)
+    doc.add_paragraph(f"Diet: {summary.get('diet_advice', '')}")
+    doc.add_paragraph(f"Instructions: {summary.get('special_instructions', '')}")
+
+    docx_buf = io.BytesIO()
+    doc.save(docx_buf)
+    docx_bytes = docx_buf.getvalue()
+
+    # --- 3. Package into ZIP with <IP_No>_<Patient_Name>/ folder ---
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(f"{folder_name}/{folder_name}_Discharge_Packet.xlsx", xlsx_bytes)
+        zf.writestr(f"{folder_name}/{folder_name}_Discharge_Summary.docx", docx_bytes)
+    return zip_buf.getvalue(), f"{folder_name}.zip"
+
+def _render_discharge_summary_page(patients_df, entries_df):
+    st.markdown("### 📋 Discharge Summary")
+    st.caption("Consultant: **DR. K V RAM KUMAR MD** — Editable discharge summary & IP-Name folder ZIP export.")
+    if patients_df is None or patients_df.empty:
+        st.info("No IP patients available.")
+        return
+    options = [
+        f"{r.get('ip_no','')} — {r.get('patient_name','')} ({r.get('unit_id','')})"
+        for _, r in patients_df.iterrows()
+    ]
+    sel = st.selectbox("Select Patient (IP No & Name)", options, key="ds_patient_sel")
+    sel_idx = options.index(sel)
+    pt = patients_df.iloc[sel_idx].to_dict()
+    ip_no = str(pt.get("ip_no", "")).strip()
+    summary = _get_patient_summary_data(pt)
+    meds = _get_patient_discharge_meds(ip_no)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        diag = st.text_input("Diagnosis", value=summary.get("diagnosis", ""), key=f"ds_diag_{ip_no}")
+        cond = st.text_input("Condition at Discharge", value=summary.get("condition_at_discharge", "Stable / Improved"), key=f"ds_cond_{ip_no}")
+    with c2:
+        fup = st.text_input("Follow-up Date", value=summary.get("follow_up_date", ""), key=f"ds_fup_{ip_no}")
+        diet = st.text_input("Diet Advice", value=summary.get("diet_advice", ""), key=f"ds_diet_{ip_no}")
+
+    course = st.text_area("Discharge Summary / Course in Hospital", value=summary.get("discharge_summary", ""), height=140, key=f"ds_course_{ip_no}")
+    instr = st.text_area("Special Instructions / Precautions", value=summary.get("special_instructions", ""), height=80, key=f"ds_instr_{ip_no}")
+
+    if st.button("💾 Save Discharge Summary", key=f"ds_save_{ip_no}"):
+        summary.update({
+            "diagnosis": diag,
+            "condition_at_discharge": cond,
+            "follow_up_date": fup,
+            "diet_advice": diet,
+            "discharge_summary": course,
+            "special_instructions": instr,
+        })
+        st.success(f"Saved Discharge Summary for {ip_no} - {pt.get('patient_name', '')}.")
+
+    pt_entries = entries_df[entries_df["ip_no"].astype(str) == ip_no] if (entries_df is not None and not entries_df.empty and "ip_no" in entries_df.columns) else None
+    zip_bytes, zip_name = _build_patient_folder_zip(pt, pt_entries, meds, summary)
+    st.download_button(
+        label=f"📦 Download Folder ZIP ({zip_name})",
+        data=zip_bytes,
+        file_name=zip_name,
+        mime="application/zip",
+        key=f"ds_zip_{ip_no}",
+    )
+
+def _render_discharge_medicines_page(patients_df, entries_df):
+    st.markdown("### 💊 Discharge Medicines")
+    st.caption("Manage discharge medications (Add / Remove / Edit) and export IP-Name folder ZIP.")
+    if patients_df is None or patients_df.empty:
+        st.info("No IP patients available.")
+        return
+    options = [
+        f"{r.get('ip_no','')} — {r.get('patient_name','')} ({r.get('unit_id','')})"
+        for _, r in patients_df.iterrows()
+    ]
+    sel = st.selectbox("Select Patient (IP No & Name)", options, key="dm_patient_sel")
+    sel_idx = options.index(sel)
+    pt = patients_df.iloc[sel_idx].to_dict()
+    ip_no = str(pt.get("ip_no", "")).strip()
+    meds = _get_patient_discharge_meds(ip_no)
+    summary = _get_patient_summary_data(pt)
+
+    with st.form(f"dm_add_form_{ip_no}", clear_on_submit=True):
+        col1, col2, col3, col4 = st.columns([3, 1.5, 1.5, 1.5])
+        med_name = col1.text_input("Medicine Name & Strength")
+        dosage = col2.text_input("Dosage (e.g. 1-0-1)")
+        timing = col3.text_input("Timing (After Food)")
+        duration = col4.text_input("Duration (5 Days)")
+        notes = st.text_input("Notes (optional)")
+        submitted = st.form_submit_button("➕ Add Medicine")
+        if submitted and med_name.strip():
+            meds.append({
+                "medicine": med_name.strip(),
+                "dosage": dosage.strip() or "1-0-1",
+                "timing": timing.strip() or "After Food",
+                "duration": duration.strip() or "5 Days",
+                "notes": notes.strip(),
+            })
+            st.rerun()
+
+    if meds:
+        for idx_m, m in enumerate(list(meds)):
+            c1, c2, c3, c4, c5 = st.columns([3.5, 1.3, 1.5, 1.2, 0.8])
+            c1.write(f"**{idx_m+1}. {m.get('medicine','')}**")
+            c2.write(m.get("dosage", ""))
+            c3.write(m.get("timing", ""))
+            c4.write(m.get("duration", ""))
+            if c5.button("🗑️", key=f"dm_del_{ip_no}_{idx_m}"):
+                meds.pop(idx_m)
+                st.rerun()
+    else:
+        st.info("No discharge medicines added yet.")
+
+    pt_entries = entries_df[entries_df["ip_no"].astype(str) == ip_no] if (entries_df is not None and not entries_df.empty and "ip_no" in entries_df.columns) else None
+    zip_bytes, zip_name = _build_patient_folder_zip(pt, pt_entries, meds, summary)
+    st.download_button(
+        label=f"📦 Download Folder ZIP ({zip_name})",
+        data=zip_bytes,
+        file_name=zip_name,
+        mime="application/zip",
+        key=f"dm_zip_{ip_no}",
+    )
+
 PAGES = [
     "🏠 Home",
     "💉 Daily Charges & Room Shift",
     "🧾 Billing & Discharge",
+    "📋 Discharge Summary",
+    "💊 Discharge Medicines",
     "💸 Expenditure & Handover",
     "📂 Discharged Archive & Settings",
 ]
@@ -3012,6 +3338,16 @@ elif cur_page == "🧾 Billing & Discharge":
 # ==============================================================================
 # PAGE 4: EXPENDITURE & OWNER HANDOVER
 # ==============================================================================
+elif cur_page == "📋 Discharge Summary":
+    _render_discharge_summary_page(
+        patients_df if "patients_df" in locals() else None,
+        entries_df if "entries_df" in locals() else None,
+    )
+elif cur_page == "💊 Discharge Medicines":
+    _render_discharge_medicines_page(
+        patients_df if "patients_df" in locals() else None,
+        entries_df if "entries_df" in locals() else None,
+    )
 elif cur_page == "💸 Expenditure & Handover":
     render_back_bar("💸 Expenditure & Owner Handover")
     ho_dt = st.date_input("Select Date", value=now_ist().date(), format="DD-MM-YYYY", key="ho_dt")
