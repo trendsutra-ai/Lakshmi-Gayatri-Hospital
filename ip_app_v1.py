@@ -1236,6 +1236,15 @@ def generate_final_bill_excel(
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Final_Bill"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 1
+    ws.page_margins.left = 0.25
+    ws.page_margins.right = 0.25
+    ws.page_margins.top = 0.35
+    ws.page_margins.bottom = 0.35
 
     thin = Side(border_style="thin", color="000000")
     border_all = Border(left=thin, right=thin, top=thin, bottom=thin)
@@ -1689,6 +1698,117 @@ def _get_patient_summary_data(pt: dict) -> dict:
     return store[ip_no]
 
 
+def _build_discharge_packet_docx(pt: dict, meds: list, summary: dict) -> bytes:
+    from docx.shared import Inches, Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    doc = Document()
+    for sec in doc.sections:
+        sec.page_width = Inches(8.27)
+        sec.page_height = Inches(11.69)
+        sec.top_margin = Inches(0.55)
+        sec.bottom_margin = Inches(0.55)
+        sec.left_margin = Inches(0.65)
+        sec.right_margin = Inches(0.65)
+    def _shade(cell, hex_c):
+        tcPr = cell._tc.get_or_add_tcPr()
+        shd = OxmlElement("w:shd")
+        shd.set(qn("w:val"), "clear")
+        shd.set(qn("w:color"), "auto")
+        shd.set(qn("w:fill"), hex_c)
+        tcPr.append(shd)
+    def _borders(tbl, col="94A3B8"):
+        tblPr = tbl._tbl.tblPr
+        bdr = OxmlElement("w:tblBorders")
+        for k in ("top", "bottom", "left", "right", "insideH", "insideV"):
+            el = OxmlElement(f"w:{k}")
+            el.set(qn("w:val"), "single")
+            el.set(qn("w:sz"), "4")
+            el.set(qn("w:space"), "0")
+            el.set(qn("w:color"), col)
+            bdr.append(el)
+        tblPr.append(bdr)
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    rt = p_title.add_run("DISCHARGE SUMMARY")
+    rt.bold = True
+    rt.font.size = Pt(15)
+    meta_tbl = doc.add_table(rows=4, cols=4)
+    meta_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _borders(meta_tbl, "CBD5E1")
+    ip_no = str(pt.get("ip_no", "") or "").strip()
+    pt_name = str(pt.get("patient_name", "") or "").strip()
+    age_sex = str(pt.get("age_sex", "") or "").strip()
+    admit_d = str(pt.get("admit_date", "") or "").strip()
+    dis_d = str(pt.get("discharge_date", "") or "").strip()
+    diag_v = str(summary.get("diagnosis", "") or "").strip()
+    fup_v = str(summary.get("follow_up_date", "") or "").strip()
+    rows_meta = [
+        ("PATIENT NAME:", pt_name, "AGE/SEX:", age_sex),
+        ("IPNO:", ip_no, "DATE OF ADMISSION:", admit_d),
+        ("DATE OF DISCHARGE:", dis_d, "FOLLOW-UP:", fup_v),
+        ("DIAGNOSE:", diag_v, "CONSULTANT:", "DR. K V RAM KUMAR MD"),
+    ]
+    for r_i, (l1, v1, l2, v2) in enumerate(rows_meta):
+        cells = meta_tbl.rows[r_i].cells
+        for c_i, (txt, is_fill) in enumerate([(l1, False), (v1, True), (l2, False), (v2, True)]):
+            p = cells[c_i].paragraphs[0]
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
+            run = p.add_run(txt if txt else " ")
+            run.font.size = Pt(9.5)
+            if not is_fill:
+                run.bold = True
+            else:
+                _shade(cells[c_i], "E0F2FE")
+                run.font.color.rgb = RGBColor(0x03, 0x69, 0xA1)
+    p_c = doc.add_paragraph()
+    p_c.add_run("CONSULTANT: ").bold = True
+    p_c.add_run("DR. KIRAN KUMAR (GEN SURG) | DR. K V RAM KUMAR M.D. (GEN.MEDICINE)").font.size = Pt(9.5)
+    p_sum = doc.add_paragraph()
+    p_sum.add_run("SUMMARY: ").bold = True
+    p_sum.add_run(str(summary.get("discharge_summary", "") or "").strip() or " ").font.size = Pt(9.5)
+    p_inv = doc.add_paragraph()
+    p_inv.add_run("INVESTIGATIONS: ").bold = True
+    p_inv.add_run("ENCLOSED").font.size = Pt(9.5)
+    p_tx = doc.add_paragraph()
+    p_tx.add_run("TREATMENT GIVEN: ").bold = True
+    p_tx.add_run("PAIN MANAGEMENT, IV ANTIBIOTICS, IV PPI, IV FLUIDS AND SUPPORTIVE THERAPY").font.size = Pt(9.5)
+    p_cond = doc.add_paragraph()
+    p_cond.add_run("CONDITION AT DISCHARGE: ").bold = True
+    p_cond.add_run(str(summary.get("condition_at_discharge", "STABLE") or "STABLE").upper()).font.size = Pt(9.5)
+    p_mh = doc.add_paragraph()
+    p_mh.add_run("DISCHARGE MEDICATION:").bold = True
+    mt = doc.add_table(rows=1, cols=4)
+    mt.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _borders(mt, "94A3B8")
+    for i, h_txt in enumerate(["MEDICINE", "DOSAGE", "TIMING", "DURATION"]):
+        _shade(mt.rows[0].cells[i], "F1F5F9")
+        r = mt.rows[0].cells[i].paragraphs[0].add_run(h_txt)
+        r.bold = True
+        r.font.size = Pt(9)
+    for m in (meds or []):
+        row_cells = mt.add_row().cells
+        for i_c, k in enumerate(["medicine", "dosage", "timing", "duration"]):
+            row_cells[i_c].paragraphs[0].add_run(str(m.get(k, ""))).font.size = Pt(9)
+    p_diet = doc.add_paragraph()
+    p_diet.add_run("DIET: ").bold = True
+    p_diet.add_run(str(summary.get("diet_advice", "SOFT DIET") or "SOFT DIET").upper()).font.size = Pt(9.5)
+    p_rev = doc.add_paragraph()
+    p_rev.add_run("REVIEW / INSTRUCTIONS: ").bold = True
+    p_rev.add_run(f"{str(summary.get('follow_up_date', '') or 'REVIEW AFTER 5 DAYS').upper()} - {str(summary.get('special_instructions', '') or '').strip()}").font.size = Pt(9.5)
+    p_sig = doc.add_paragraph()
+    p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_sig.paragraph_format.space_before = Pt(20)
+    rs = p_sig.add_run("Dr K V RAM KUMAR\nLAKSHMI GAYATRI HOSPITAL")
+    rs.bold = True
+    rs.font.size = Pt(10)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
 def _build_complete_patient_zip(pt: dict, pt_entries_list: list, meds: list, summary: dict, rate_map: dict, room_map: dict, active_staff: str) -> tuple[bytes, str]:
     ip_no = str(pt.get("ip_no", "IP")).strip()
     pt_name = str(pt.get("patient_name", "Patient")).strip()
@@ -1782,24 +1902,18 @@ def _build_complete_patient_zip(pt: dict, pt_entries_list: list, meds: list, sum
     wb.save(sum_xlsx_buf)
     sum_xlsx_bytes = sum_xlsx_buf.getvalue()
 
-    doc = Document()
-    doc.add_heading(f"{HOSPITAL_NAME} - Discharge Summary & Medicines", level=1)
-    doc.add_paragraph(f"IP No: {ip_no} | Patient: {pt_name} | Consultant: DR. K V RAM KUMAR MD")
-    doc.add_paragraph(f"Admit Date: {admit_d} | Discharge Date: {dis_d}")
-    doc.add_heading("Diagnosis & Course", level=2)
-    doc.add_paragraph(f"Diagnosis: {summary.get('diagnosis', '')}")
-    doc.add_paragraph(f"Condition: {summary.get('condition_at_discharge', '')}")
-    doc.add_paragraph(f"Summary: {summary.get('discharge_summary', '')}")
-    doc.add_heading("Discharge Medicines", level=2)
-    for i, m in enumerate(meds or [], start=1):
-        doc.add_paragraph(f"{i}. {m.get('medicine','')} | {m.get('dosage','')} | {m.get('timing','')} | {m.get('duration','')}")
-    doc.add_heading("Advice & Follow-up", level=2)
-    doc.add_paragraph(f"Follow-up: {summary.get('follow_up_date', '')}")
-    doc.add_paragraph(f"Diet: {summary.get('diet_advice', '')}")
-    doc.add_paragraph(f"Instructions: {summary.get('special_instructions', '')}")
-    sum_docx_buf = io.BytesIO()
-    doc.save(sum_docx_buf)
-    sum_docx_bytes = sum_docx_buf.getvalue()
+    for _ws in wb.worksheets:
+        _ws.page_setup.paperSize = _ws.PAPERSIZE_A4
+        _ws.page_setup.orientation = _ws.ORIENTATION_PORTRAIT
+        _ws.sheet_properties.pageSetUpPr.fitToPage = True
+        _ws.page_setup.fitToWidth = 1
+        _ws.page_setup.fitToHeight = 1
+        _ws.page_margins.left = 0.25
+        _ws.page_margins.right = 0.25
+        _ws.page_margins.top = 0.35
+        _ws.page_margins.bottom = 0.35
+
+    sum_docx_bytes = _build_discharge_packet_docx(pt, meds, summary)
 
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
