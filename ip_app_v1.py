@@ -667,7 +667,7 @@ def build_datewise_matrix(
             disp_lbl = rlabel
             if rk == "REFERRAL" and referral_doc_names:
                 # No outer brackets around doctor names; only degree/specialty stays in brackets
-                disp_lbl = f"REFERRAL DR: {', '.join(referral_doc_names)}"
+                disp_lbl = f"REFERRAL: {', '.join(referral_doc_names)}"
             active_rows.append((rk, disp_lbl, matrix[rk], row_sum))
 
     col_totals = {dt: sum(r[2][dt] for r in active_rows) for dt in date_cols}
@@ -1871,6 +1871,18 @@ def _render_discharge_summary_page(patients_df, entries_df):
     if patients_df is None or patients_df.empty:
         st.info("No IP patients available.")
         return
+    include_dis_m = st.checkbox("Include Discharged Patients", value=True, key="dm_inc_dis")
+    if not include_dis_m and "status" in patients_df.columns:
+        patients_df = patients_df[patients_df["status"].astype(str) == "Admitted"].reset_index(drop=True)
+        if patients_df.empty:
+            st.info("No active IP patients available.")
+            return
+    include_dis_s = st.checkbox("Include Discharged Patients", value=True, key="ds_inc_dis")
+    if not include_dis_s and "status" in patients_df.columns:
+        patients_df = patients_df[patients_df["status"].astype(str) == "Admitted"].reset_index(drop=True)
+        if patients_df.empty:
+            st.info("No active IP patients available.")
+            return
     options = [
         f"{r.get('ip_no','')} — {r.get('patient_name','')} ({r.get('unit_id','')})"
         for _, r in patients_df.iterrows()
@@ -3314,15 +3326,15 @@ elif cur_page == "🧾 Billing & Discharge":
 # PAGE 4: EXPENDITURE & OWNER HANDOVER
 # ==============================================================================
 elif cur_page == "📋 Discharge Summary":
-    _render_discharge_summary_page(
-        patients_df if "patients_df" in locals() else None,
-        entries_df if "entries_df" in locals() else None,
-    )
+    render_back_bar("📋 Discharge Summary")
+    p_df = pd.DataFrame(patients) if patients else None
+    e_df = pd.DataFrame(entries) if entries else None
+    _render_discharge_summary_page(p_df, e_df)
 elif cur_page == "💊 Discharge Medicines":
-    _render_discharge_medicines_page(
-        patients_df if "patients_df" in locals() else None,
-        entries_df if "entries_df" in locals() else None,
-    )
+    render_back_bar("💊 Discharge Medicines")
+    p_df = pd.DataFrame(patients) if patients else None
+    e_df = pd.DataFrame(entries) if entries else None
+    _render_discharge_medicines_page(p_df, e_df)
 elif cur_page == "💸 Expenditure & Handover":
     render_back_bar("💸 Expenditure & Owner Handover")
     ho_dt = st.date_input("Select Date", value=now_ist().date(), format="DD-MM-YYYY", key="ho_dt")
