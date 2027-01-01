@@ -2,6 +2,7 @@ import base64
 import io
 import os
 import re
+import zipfile
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 import openpyxl
@@ -1687,6 +1688,128 @@ def _get_patient_summary_data(pt: dict) -> dict:
         }
     return store[ip_no]
 
+
+def _build_complete_patient_zip(pt: dict, pt_entries_list: list, meds: list, summary: dict, rate_map: dict, room_map: dict, active_staff: str) -> tuple[bytes, str]:
+    ip_no = str(pt.get("ip_no", "IP")).strip()
+    pt_name = str(pt.get("patient_name", "Patient")).strip()
+    folder_name = sanitize_folder_name(ip_no, pt_name)
+
+    admit_d = str(pt.get("admit_date", "")).strip() or today_ddmmyyyy()
+    dis_d = str(pt.get("discharge_date", "")).strip() or today_ddmmyyyy()
+    s_days = calc_stay_days(admit_d, dis_d)
+    d_rt = num(pt.get("daily_rate_snapshot", 0))
+    disc_a = num(pt.get("discount", 0))
+
+    mx = build_datewise_matrix(
+        pt_obj=pt,
+        tx_list=pt_entries_list or [],
+        dis_d=dis_d,
+        s_days=s_days,
+        d_rate=d_rt,
+        rate_map=rate_map or {},
+        room_map=room_map or {},
+    )
+
+    est_xlsx = generate_final_bill_excel(
+        pt_obj=pt,
+        mx=mx,
+        dis_d=dis_d,
+        disc_a=disc_a,
+        hospital_only=False,
+        auth_staff=active_staff,
+        bill_title="ESTIMATE BILL",
+    )
+
+    final_xlsx = generate_final_bill_excel(
+        pt_obj=pt,
+        mx=mx,
+        dis_d=dis_d,
+        disc_a=disc_a,
+        hospital_only=False,
+        auth_staff=active_staff,
+        bill_title="FINAL BILL",
+    )
+
+    hosp_net = max(0.0, mx["hosp_total"] - disc_a)
+    bu_items = [
+        ("HOSPITAL BILL AND CONSULTATION CHARGES", hosp_net),
+        ("MEDICINES BILL", mx["med_total"]),
+        ("LAB INVESTIGATIONS", mx["lab_total"]),
+    ]
+    breakup_docx = generate_breakup_bill_docx(pt, dis_d, bu_items)
+
+    # Discharge Summary + Discharge Medicines workbook & docx
+    wb = openpyxl.Workbook()
+    ws_s = wb.active
+    ws_s.title = "Discharge_Summary"
+    ws_s.append(["Field", "Value"])
+    for k, v in [
+        ("IP No", ip_no),
+        ("Patient Name", pt_name),
+        ("Age / Sex", str(pt.get("age_sex", ""))),
+        ("Room / Unit", str(pt.get("unit_id", ""))),
+        ("Admit Date", admit_d),
+        ("Discharge Date", dis_d),
+        ("Consultant", "DR. K V RAM KUMAR MD"),
+        ("Diagnosis", summary.get("diagnosis", "")),
+        ("Condition at Discharge", summary.get("condition_at_discharge", "")),
+        ("Follow-up Date", summary.get("follow_up_date", "")),
+        ("Diet Advice", summary.get("diet_advice", "")),
+        ("Clinical Summary", summary.get("discharge_summary", "")),
+        ("Special Instructions", summary.get("special_instructions", "")),
+    ]:
+        ws_s.append([k, v])
+
+    ws_m = wb.create_sheet("Discharge_Medicines")
+    ws_m.append(["S.No", "Medicine", "Dosage", "Timing", "Duration", "Notes"])
+    for i, m in enumerate(meds or [], start=1):
+        ws_m.append([i, m.get("medicine", ""), m.get("dosage", ""), m.get("timing", ""), m.get("duration", ""), m.get("notes", "")])
+
+    ws_l = wb.create_sheet("Billing_Ledger")
+    ws_l.append(["Entry ID", "Date", "Type", "Description", "Amount", "Cash", "PhonePe"])
+    for tx in (pt_entries_list or []):
+        ws_l.append([
+            tx.get("entry_id", ""),
+            tx.get("date", ""),
+            tx.get("entry_type", ""),
+            tx.get("description", ""),
+            tx.get("amount", 0),
+            tx.get("cash", 0),
+            tx.get("phonepe", 0),
+        ])
+
+    sum_xlsx_buf = io.BytesIO()
+    wb.save(sum_xlsx_buf)
+    sum_xlsx_bytes = sum_xlsx_buf.getvalue()
+
+    doc = Document()
+    doc.add_heading(f"{HOSPITAL_NAME} - Discharge Summary & Medicines", level=1)
+    doc.add_paragraph(f"IP No: {ip_no} | Patient: {pt_name} | Consultant: DR. K V RAM KUMAR MD")
+    doc.add_paragraph(f"Admit Date: {admit_d} | Discharge Date: {dis_d}")
+    doc.add_heading("Diagnosis & Course", level=2)
+    doc.add_paragraph(f"Diagnosis: {summary.get('diagnosis', '')}")
+    doc.add_paragraph(f"Condition: {summary.get('condition_at_discharge', '')}")
+    doc.add_paragraph(f"Summary: {summary.get('discharge_summary', '')}")
+    doc.add_heading("Discharge Medicines", level=2)
+    for i, m in enumerate(meds or [], start=1):
+        doc.add_paragraph(f"{i}. {m.get('medicine','')} | {m.get('dosage','')} | {m.get('timing','')} | {m.get('duration','')}")
+    doc.add_heading("Advice & Follow-up", level=2)
+    doc.add_paragraph(f"Follow-up: {summary.get('follow_up_date', '')}")
+    doc.add_paragraph(f"Diet: {summary.get('diet_advice', '')}")
+    doc.add_paragraph(f"Instructions: {summary.get('special_instructions', '')}")
+    sum_docx_buf = io.BytesIO()
+    doc.save(sum_docx_buf)
+    sum_docx_bytes = sum_docx_buf.getvalue()
+
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(f"{folder_name}/01_Estimate_Bill_{folder_name}.xlsx", est_xlsx)
+        zf.writestr(f"{folder_name}/02_Final_Bill_{folder_name}.xlsx", final_xlsx)
+        zf.writestr(f"{folder_name}/03_BreakUp_Bill_{folder_name}.docx", breakup_docx)
+        zf.writestr(f"{folder_name}/04_Discharge_Summary_{folder_name}.docx", sum_docx_bytes)
+        zf.writestr(f"{folder_name}/05_Discharge_Summary_and_Medicines_{folder_name}.xlsx", sum_xlsx_bytes)
+    return zip_buf.getvalue(), f"{folder_name}_Complete_Packet.zip"
+
 def _build_patient_folder_zip(pt: dict, entries_df, meds: list, summary: dict) -> tuple[bytes, str]:
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -1917,7 +2040,8 @@ def _render_discharge_summary_page(patients_df, entries_df):
         st.success(f"Saved Discharge Summary for {ip_no} - {pt.get('patient_name', '')}.")
 
     pt_entries = entries_df[entries_df["ip_no"].astype(str) == ip_no] if (entries_df is not None and not entries_df.empty and "ip_no" in entries_df.columns) else None
-    zip_bytes, zip_name = _build_patient_folder_zip(pt, pt_entries, meds, summary)
+    pt_entries_list = pt_entries.to_dict('records') if (pt_entries is not None and not pt_entries.empty) else []
+    zip_bytes, zip_name = _build_complete_patient_zip(pt, pt_entries_list, meds, summary, globals().get('rate_map', {}), globals().get('room_map', {}), globals().get('active_staff', 'RECEPTION'))
     st.download_button(
         label=f"📦 Download Folder ZIP ({zip_name})",
         data=zip_bytes,
@@ -1975,7 +2099,8 @@ def _render_discharge_medicines_page(patients_df, entries_df):
         st.info("No discharge medicines added yet.")
 
     pt_entries = entries_df[entries_df["ip_no"].astype(str) == ip_no] if (entries_df is not None and not entries_df.empty and "ip_no" in entries_df.columns) else None
-    zip_bytes, zip_name = _build_patient_folder_zip(pt, pt_entries, meds, summary)
+    pt_entries_list = pt_entries.to_dict('records') if (pt_entries is not None and not pt_entries.empty) else []
+    zip_bytes, zip_name = _build_complete_patient_zip(pt, pt_entries_list, meds, summary, globals().get('rate_map', {}), globals().get('room_map', {}), globals().get('active_staff', 'RECEPTION'))
     st.download_button(
         label=f"📦 Download Folder ZIP ({zip_name})",
         data=zip_bytes,
