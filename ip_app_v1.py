@@ -1234,97 +1234,101 @@ def generate_final_bill_excel(
     bill_title: str = "FINAL BILL",
     insurance_info: dict | None = None,
 ) -> bytes:
+    """A4 portrait, ready to print on the letterhead without any adjustment."""
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "Final_Bill"
-    ws.page_setup.paperSize = ws.PAPERSIZE_A4
-    ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
-    ws.sheet_properties.pageSetUpPr.fitToPage = True
-    ws.page_setup.fitToWidth = 1
-    ws.page_setup.fitToHeight = 1
-    ws.page_margins.left = 0.25
-    ws.page_margins.right = 0.25
-    ws.page_margins.top = 0.35
-    ws.page_margins.bottom = 0.35
+    ws.title = bill_title.title().replace(" ", "_")[:31]
 
     thin = Side(border_style="thin", color="000000")
     border_all = Border(left=thin, right=thin, top=thin, bottom=thin)
     hdr_fill = PatternFill("solid", fgColor="D9E1F2")
     tot_fill = PatternFill("solid", fgColor="F2F2F2")
-    f_title = Font(name="Calibri", size=14, bold=True)
-    f_sub = Font(name="Calibri", size=11, bold=True)
-    f_bold = Font(name="Calibri", size=10, bold=True)
-    f_reg = Font(name="Calibri", size=10, bold=False)
 
     date_cols = list(mx["date_cols"])
-    last_col_idx = len(date_cols) + 2
+    long_stay = len(date_cols) > 8  # too many dates for one row of A4
+    n_mid = 8 if long_stay else max(1, len(date_cols))
+    last = n_mid + 2
     ip_no_str = str(pt_obj.get("ip_no", "")).strip()
-    bill_no_str = f"FB-{ip_no_str}" if "ESTIMATE" not in bill_title.upper() else f"EST-{ip_no_str}"
+    bill_no_str = f"EST-{ip_no_str}" if "ESTIMATE" in bill_title.upper() else f"FB-{ip_no_str}"
 
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last_col_idx)
-    ws.cell(1, 1, HOSPITAL_NAME).font = f_title
-    ws.cell(1, 1).alignment = Alignment(horizontal="center", vertical="center")
+    # column widths: together they fill the width of an A4 page
+    total_w = 13
+    date_w = min(15.0, max(7.6, 48 / n_mid))
+    label_w = max(31.0, 101 - total_w - date_w * n_mid)
+    ws.column_dimensions["A"].width = label_w
+    for col in range(2, last):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col)].width = date_w
+    ws.column_dimensions[openpyxl.utils.get_column_letter(last)].width = total_w
 
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last_col_idx)
-    ws.cell(2, 1, bill_title).font = f_sub
-    ws.cell(2, 1).alignment = Alignment(horizontal="center", vertical="center")
+    def put(row, col, value, bold=False, align="left", fill=None, end=None, size=10.5, fmt=None, wrap=False):
+        if end and end > col:
+            ws.merge_cells(start_row=row, start_column=col, end_row=row, end_column=end)
+        c = ws.cell(row, col, value)
+        c.font = Font(name="Calibri", size=size, bold=bold)
+        c.alignment = Alignment(horizontal=align, vertical="center", wrap_text=wrap, shrink_to_fit=not wrap)
+        if fmt:
+            c.number_format = fmt
+        if fill:
+            for k in range(col, (end or col) + 1):
+                ws.cell(row, k).fill = fill
+        return c
 
-    ws.cell(3, 1, f"NAME: {str(pt_obj.get('patient_name', '')).upper()}").font = f_bold
-    ws.cell(3, 2, f"AGE/SEX: {str(pt_obj.get('age_sex', '')).upper()}").font = f_bold
-    ws.cell(3, last_col_idx, f"IPNO: {ip_no_str} | BILL NO: {bill_no_str}").font = f_bold
+    def box(row, height=18):
+        ws.row_dimensions[row].height = height
+        for col in range(1, last + 1):
+            ws.cell(row, col).border = border_all
 
-    ws.cell(4, 1, f"DATE OF ADMISSION: {fmt_ordinal_date(pt_obj.get('admit_date', ''))}").font = f_bold
-    ws.cell(4, 2, f"ROOM NO: {pt_obj.get('unit_id', '')}").font = f_bold
-    ws.cell(4, last_col_idx, f"DATE OF DISCHARGE: {fmt_ordinal_date(dis_d)}").font = f_bold
+    put(1, 1, bill_title, bold=True, align="center", end=last, size=14)
+    ws.row_dimensions[1].height = 24
+    head = [
+        (f"NAME: {str(pt_obj.get('patient_name', '')).upper()}",
+         f"AGE/SEX: {str(pt_obj.get('age_sex', '')).upper()}    IPNO: {ip_no_str}    BILL NO: {bill_no_str}"),
+        (f"DATE OF ADMISSION: {fmt_ordinal_date(pt_obj.get('admit_date', ''))}",
+         f"ROOM NO: {pt_obj.get('unit_id', '')}    DATE OF DISCHARGE: {fmt_ordinal_date(dis_d)}"),
+    ]
+    ins = insurance_info or {}
+    if "INSURANCE" in bill_title.upper():
+        head.append((f"INSURANCE: {str(ins.get('tpa_name', '') or '').upper()}",
+                     f"POLICY NO: {ins.get('policy_no', '') or ''}    CLAIM ID: {ins.get('claim_id', '') or ''}"))
+    r = 2
+    for left, right in head:
+        r += 1
+        put(r, 1, left, bold=True, wrap=True)
+        put(r, 2, right, bold=True, align="right", end=last)
+        ws.row_dimensions[r].height = 28 if len(left) > label_w * 1.1 else 18
 
-    r_idx = 6
-    ws.cell(r_idx, 1, "DATE").font = f_bold
-    ws.cell(r_idx, 1).fill = hdr_fill
-    for i, dt in enumerate(date_cols):
-        c = ws.cell(r_idx, i + 2, fmt_short_dot(dt))
-        c.font = f_bold
-        c.fill = hdr_fill
-        c.alignment = Alignment(horizontal="center")
-    c_tot = ws.cell(r_idx, last_col_idx, "TOTAL")
-    c_tot.font = f_bold
-    c_tot.fill = hdr_fill
-    c_tot.alignment = Alignment(horizontal="right")
-    for col_i in range(1, last_col_idx + 1):
-        ws.cell(r_idx, col_i).border = border_all
-
-    for _, rlabel, dmap, rsum in mx["active_rows"]:
-        if rsum <= 0:
-            continue
-        r_idx += 1
-        ws.cell(r_idx, 1, rlabel).font = f_bold
+    rows = [(lbl, dmap, total) for _, lbl, dmap, total in mx["active_rows"] if total > 0]
+    r += 2
+    put(r, 1, "PARTICULARS" if long_stay else "DATE", bold=True, fill=hdr_fill)
+    if long_stay:
+        put(r, 2, "NO. OF DAYS", bold=True, align="center", end=last - 1, fill=hdr_fill)
+    else:
         for i, dt in enumerate(date_cols):
-            val = round(dmap.get(dt, 0))
-            cell = ws.cell(r_idx, i + 2, val if val > 0 else None)
-            cell.font = f_reg
-            cell.alignment = Alignment(horizontal="center")
-            if val > 0:
-                cell.number_format = "#,##0"
-        c_end = ws.cell(r_idx, last_col_idx, round(rsum))
-        c_end.font = f_bold
-        c_end.number_format = "#,##0"
-        for col_i in range(1, last_col_idx + 1):
-            ws.cell(r_idx, col_i).border = border_all
+            put(r, i + 2, fmt_short_dot(dt), bold=True, align="center", fill=hdr_fill)
+    put(r, last, "TOTAL", bold=True, align="right", fill=hdr_fill)
+    box(r)
 
-    r_idx += 1
-    ws.cell(r_idx, 1, "SUBTOTAL (HOSPITAL)").font = f_bold
-    ws.cell(r_idx, 1).fill = tot_fill
-    for i, dt in enumerate(date_cols):
-        c = ws.cell(r_idx, i + 2, round(mx["col_totals"][dt]))
-        c.font = f_bold
-        c.fill = tot_fill
-        c.alignment = Alignment(horizontal="center")
-        c.number_format = "#,##0"
-    c_htot = ws.cell(r_idx, last_col_idx, round(mx["hosp_total"]))
-    c_htot.font = f_bold
-    c_htot.fill = tot_fill
-    c_htot.number_format = "#,##0"
-    for col_i in range(1, last_col_idx + 1):
-        ws.cell(r_idx, col_i).border = border_all
+    for lbl, dmap, total in rows:
+        r += 1
+        put(r, 1, lbl, bold=True, wrap=True)
+        if long_stay:
+            put(r, 2, sum(1 for d in date_cols if dmap.get(d, 0) > 0), align="center", end=last - 1)
+        else:
+            for i, dt in enumerate(date_cols):
+                val = round(dmap.get(dt, 0))
+                put(r, i + 2, val if val > 0 else None, align="center", fmt="#,##0")
+        put(r, last, round(total), bold=True, align="right", fmt="#,##0")
+        box(r, 28 if len(lbl) > label_w * 0.95 else 18)
+
+    r += 1
+    put(r, 1, "SUBTOTAL (HOSPITAL)", bold=True, fill=tot_fill)
+    if long_stay:
+        put(r, 2, None, end=last - 1, fill=tot_fill)
+    else:
+        for i, dt in enumerate(date_cols):
+            put(r, i + 2, round(mx["col_totals"][dt]), bold=True, align="center", fill=tot_fill, fmt="#,##0")
+    put(r, last, round(mx["hosp_total"]), bold=True, align="right", fill=tot_fill, fmt="#,##0")
+    box(r)
 
     hosp_tot_v = round(mx["hosp_total"])
     hosp_adv_v = round(mx["hosp_advance"])
@@ -1392,40 +1396,61 @@ def generate_final_bill_excel(
     if disc_v > 0:
         summary_blocks.insert(0, ("DOCTOR DISCOUNT", -disc_v, ""))
 
-    sep_fill = PatternFill("solid", fgColor="D9D9D9")
     for lbl, val, words_txt in summary_blocks:
-        r_idx += 1
+        r += 1
         if lbl == "" and val is None:
-            ws.row_dimensions[r_idx].height = 8
-            for col_i in range(1, last_col_idx + 1):
-                ws.cell(r_idx, col_i).fill = sep_fill
-                ws.cell(r_idx, col_i).border = border_all
+            box(r, 8)
+            for col in range(1, last + 1):
+                ws.cell(r, col).fill = PatternFill("solid", fgColor="D9D9D9")
             continue
-        ws.cell(r_idx, 1, lbl).font = f_bold
-        if last_col_idx > 2:
-            ws.merge_cells(start_row=r_idx, start_column=2, end_row=r_idx, end_column=last_col_idx - 1)
-            if words_txt:
-                ws.cell(r_idx, 2, words_txt).font = f_bold
-                ws.cell(r_idx, 2).alignment = Alignment(horizontal="center")
-        c_v = ws.cell(r_idx, last_col_idx, val)
-        c_v.font = f_bold
-        c_v.number_format = "#,##0"
-        if "TOTAL" in lbl or "BALANCE" in lbl:
-            ws.cell(r_idx, 1).fill = tot_fill
-            c_v.fill = tot_fill
-        for col_i in range(1, last_col_idx + 1):
-            ws.cell(r_idx, col_i).border = border_all
+        fill = tot_fill if ("TOTAL" in lbl or "BALANCE" in lbl) else None
+        put(r, 1, lbl, bold=True, fill=fill, wrap=True)
+        put(r, 2, words_txt or None, bold=True, align="center", end=last - 1, wrap=True)
+        put(r, last, val, bold=True, align="right", fill=fill, fmt="#,##0")
+        mid_w = date_w * n_mid
+        box(r, 30 if (len(lbl) > label_w * 0.95 or len(words_txt or "") > mid_w * 0.95) else 18)
 
-    r_idx += 2
+    r += 3
     now_str = now_ist()
-    ws.cell(r_idx, 1, f"PRINTED DATE: {now_str.strftime('%d.%m.%Y')} | TIME: {now_str.strftime('%I:%M %p')}").font = f_reg
-    ws.cell(r_idx, last_col_idx, "Authorized Signatory & Hospital Stamp").font = f_bold
+    put(r, 1, f"PRINTED DATE: {now_str.strftime('%d.%m.%Y')} | TIME: {now_str.strftime('%I:%M %p')}", size=10)
+    put(r, 2, "Authorized Signatory & Hospital Stamp", bold=True, align="right", end=last)
 
-    ws.column_dimensions["A"].width = 40
-    for col_i in range(2, last_col_idx):
-        col_letter = openpyxl.utils.get_column_letter(col_i)
-        ws.column_dimensions[col_letter].width = 13
-    ws.column_dimensions[openpyxl.utils.get_column_letter(last_col_idx)].width = 16
+    if long_stay:
+        from openpyxl.worksheet.pagebreak import Break
+        ws.row_breaks.append(Break(id=r + 1))  # date-wise details start on a new page
+        r += 2
+        put(r, 1, "DATE-WISE DETAILS", bold=True, align="center", end=last, size=12)
+        for start in range(0, len(date_cols), 8):
+            days = date_cols[start:start + 8]
+            r += 2
+            put(r, 1, "DATE", bold=True, fill=hdr_fill)
+            for i in range(8):
+                put(r, i + 2, fmt_short_dot(days[i]) if i < len(days) else None, bold=True, align="center", fill=hdr_fill)
+            put(r, last, "TOTAL", bold=True, align="right", fill=hdr_fill)
+            box(r)
+            for lbl, dmap, _total in rows:
+                part = sum(dmap.get(d, 0) for d in days)
+                if part <= 0:
+                    continue
+                r += 1
+                put(r, 1, lbl, wrap=True)
+                for i, d in enumerate(days):
+                    val = round(dmap.get(d, 0))
+                    put(r, i + 2, val if val > 0 else None, align="center", fmt="#,##0")
+                put(r, last, round(part), bold=True, align="right", fmt="#,##0")
+                box(r, 28 if len(lbl) > label_w * 0.95 else 18)
+
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.print_options.horizontalCentered = True
+    ws.page_margins.left = ws.page_margins.right = 0.3
+    ws.page_margins.top = 2.17     # 55 mm for the letterhead
+    ws.page_margins.bottom = 1.18  # 30 mm for the footer
+    ws.page_margins.header = ws.page_margins.footer = 0
+    ws.print_area = f"A1:{openpyxl.utils.get_column_letter(last)}{r}"
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -1433,83 +1458,60 @@ def generate_final_bill_excel(
 
 
 def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list) -> bytes:
+    from docx.shared import Mm
     doc = Document()
-    section = doc.sections[0]
-    section.top_margin = Inches(0.65)
-    section.bottom_margin = Inches(0.65)
-    section.left_margin = Inches(0.75)
-    section.right_margin = Inches(0.75)
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = Mm(210), Mm(297)
+    sec.top_margin, sec.bottom_margin = Mm(60), Mm(30)  # space for the letterhead
+    sec.left_margin = sec.right_margin = Mm(20)
+    doc.styles["Normal"].font.name = "Calibri"
+    doc.styles["Normal"].font.size = Pt(12)
 
-    p_hdr = doc.add_paragraph()
-    p_hdr.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_h = p_hdr.add_run(HOSPITAL_NAME + "\n")
-    r_h.bold = True
-    r_h.font.size = Pt(18)
-    r_h.font.color.rgb = RGBColor(11, 61, 145)
-    r_sub = p_hdr.add_run(f"{HOSPITAL_ADDRESS}\n{HOSPITAL_CONTACT}")
-    r_sub.font.size = Pt(10)
+    def heading(text, size, before=0, after=6):
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(before), Pt(after)
+        run = p.add_run(text)
+        run.bold = run.underline = True
+        run.font.size = Pt(size)
 
-    p_meta = doc.add_paragraph()
-    p_meta.paragraph_format.space_before = Pt(8)
-    p_meta.add_run(
-        f"NAME: {str(pt_obj.get('patient_name', '')).upper()}   "
-        f"AGE/SEX: {str(pt_obj.get('age_sex', '')).upper()}   "
-        f"IP NO: {pt_obj.get('ip_no', '')}   "
-        f"DATE: {fmt_ordinal_date(bill_date)}"
-    ).bold = True
-
-    p_t1 = doc.add_paragraph()
-    p_t1.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_t1 = p_t1.add_run("HOSPITAL BREAK UP BILL")
-    r_t1.bold = True
-    r_t1.underline = True
-    r_t1.font.size = Pt(14)
-
-    p_t2 = doc.add_paragraph()
-    p_t2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_t2 = p_t2.add_run("DETAILS OF HOSPITAL BILLS")
-    r_t2.bold = True
-    r_t2.underline = True
-    r_t2.font.size = Pt(11)
+    heading("HOSPITAL BREAK UP BILL", 15, after=16)
+    for line in (f"NAME: {str(pt_obj.get('patient_name', '')).upper()}\tAGE/SEX: {str(pt_obj.get('age_sex', '')).upper()}",
+                 f"IP NO: {pt_obj.get('ip_no', '')}\tDATE: {fmt_ordinal_date(bill_date)}"):
+        p = doc.add_paragraph()
+        p.paragraph_format.tab_stops.add_tab_stop(Mm(115))
+        p.paragraph_format.space_after = Pt(4)
+        p.add_run(line).bold = True
+    heading("DETAILS OF HOSPITAL BILLS", 12, before=14, after=8)
 
     valid_rows = [(str(lbl or "CHARGES").strip().upper(), num(amt)) for lbl, amt in breakup_items if num(amt) > 0]
     if not valid_rows:
         valid_rows = [("HOSPITAL BILL AND CONSULTATION CHARGES", 0.0)]
-
-    tbl = doc.add_table(rows=len(valid_rows) + 2, cols=2)
+    grand_tot = sum(v for _, v in valid_rows)
+    tbl = doc.add_table(rows=len(valid_rows) + 3, cols=2)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.style = "Table Grid"
 
-    grand_tot = 0.0
-    for idx, (lbl, v) in enumerate(valid_rows):
-        grand_tot += v
-        row = tbl.rows[idx]
-        row.cells[0].width = Inches(5.0)
-        row.cells[1].width = Inches(1.8)
-        row.cells[0].paragraphs[0].add_run(lbl).bold = True
-        p1 = row.cells[1].paragraphs[0]
-        p1.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p1.add_run(f"{v:,.2f}").bold = True
+    def cell(c, text, align=None):
+        p = c.paragraphs[0]
+        p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(5)
+        if align is not None:
+            p.alignment = align
+        p.add_run(text).bold = True
 
-    r_tot = tbl.rows[len(valid_rows)]
-    r_tot.cells[0].paragraphs[0].add_run("TOTAL AMOUNT").bold = True
-    pt_r = r_tot.cells[1].paragraphs[0]
-    pt_r.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    pt_r.add_run(f"{grand_tot:,.2f}").bold = True
+    table_rows = [("PARTICULARS", "AMOUNT (Rs.)")] + [(l, f"{v:,.2f}") for l, v in valid_rows] + [("TOTAL AMOUNT", f"{grand_tot:,.2f}")]
+    for i, (left, right) in enumerate(table_rows):
+        cell(tbl.rows[i].cells[0], left)
+        cell(tbl.rows[i].cells[1], right, WD_ALIGN_PARAGRAPH.RIGHT)
+    for row in tbl.rows:
+        row.cells[0].width, row.cells[1].width = Mm(125), Mm(45)
+    words = tbl.rows[-1].cells[0].merge(tbl.rows[-1].cells[1])
+    cell(words, amount_to_words_inr(grand_tot), WD_ALIGN_PARAGRAPH.CENTER)
 
-    r_w = tbl.rows[len(valid_rows) + 1]
-    merged = r_w.cells[0].merge(r_w.cells[1])
-    pw = merged.paragraphs[0]
-    pw.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    pw.add_run(amount_to_words_inr(grand_tot)).bold = True
-
-    p_sig = doc.add_paragraph()
-    p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p_sig.paragraph_format.space_before = Pt(40)
-    rs = p_sig.add_run("DR. K V RAM KUMAR MD\nLAKSHMI GAYATRI HOSPITAL\nAuthorized Signatory & Hospital Stamp")
-    rs.bold = True
-    rs.font.size = Pt(11)
-
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p.paragraph_format.space_before = Pt(60)
+    p.add_run("DR. K V RAM KUMAR MD\nLAKSHMI GAYATRI HOSPITAL\nAuthorized Signatory & Hospital Stamp").bold = True
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()
@@ -1831,17 +1833,17 @@ def _build_discharge_medicines_docx(meds: list, summary: dict) -> bytes:
         syrup_dose = m["type"] == "SYP" and m["dose"]
         head = f"{m['type']}: {m['name']}"
         if m["dose"] and not syrup_dose:
-            head += f"  {m['dose']}"
+            head += f"\t{m['dose']}"
         if m["note"]:
             head += f"     {m['note']}"
-        _line(doc, head, indent=28, before=16 if first else 0).paragraph_format.keep_with_next = True
+        _line(doc, head, indent=28, tabs=(105,), before=16 if first else 10).paragraph_format.keep_with_next = True
         first = False
         slots = [(m["dose"] if syrup_dose else t) if m[k] else "" for t, k in (("MOR", "mor"), ("AFT", "aft"), ("NIGHT", "night"))]
         if syrup_dose and not any(slots):
             slots = [m["dose"], "", ""]
         days = f"({m['days']})" if m["days"] else ""
         if any(slots) or days:
-            _line(doc, "\t".join(slots + [days]), indent=41, tabs=(70, 97, 124))
+            _line(doc, "\t".join(slots + [days]), indent=41, tabs=(72, 103, 134), before=3)
     _line(doc, val("diet_advice"), indent=28, before=22)
     _line(doc, val("follow_up_date"), indent=28, before=14)
     _line(doc, "Dr K V RAM KUMAR", align=WD_ALIGN_PARAGRAPH.RIGHT, before=70)
@@ -1885,9 +1887,10 @@ def _build_complete_patient_zip(pt: dict, pt_entries_list: list, meds: list, sum
     files = {
         "01_Estimate_Bill.xlsx": saved("est", lambda: excel("ESTIMATE BILL")),
         "02_Final_Bill.xlsx": saved("final", lambda: excel("FINAL BILL")),
-        "03_BreakUp_Bill.docx": saved("breakup", lambda: generate_breakup_bill_docx(pt, dis_d, [b for b in breakup if b[1] > 0])),
-        "04_Discharge_Summary.docx": _build_discharge_summary_docx(pt, summary),
-        "05_Discharge_Medicines.docx": _build_discharge_medicines_docx(meds, summary),
+        "03_Insurance_Bill.xlsx": saved("ins", lambda: excel("INSURANCE FINAL BILL")),
+        "04_BreakUp_Bill.docx": saved("breakup", lambda: generate_breakup_bill_docx(pt, dis_d, [b for b in breakup if b[1] > 0])),
+        "05_Discharge_Summary.docx": _build_discharge_summary_docx(pt, summary),
+        "06_Discharge_Medicines.docx": _build_discharge_medicines_docx(meds, summary),
     }
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -3401,7 +3404,7 @@ elif cur_page == "🧾 Billing & Discharge":
                     bill_title=bill_title_xl,
                     insurance_info=ins_payload,
                 )
-                _remember_bill(b_ip, "final", excel_bytes)
+                _remember_bill(b_ip, "ins" if is_ins_bill else "final", excel_bytes)
                 dl_col1.download_button(
                     label=f"📥 Save {bill_title_xl} (.xlsx) → {folder_hint}",
                     data=excel_bytes,
