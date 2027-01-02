@@ -1413,7 +1413,9 @@ def generate_final_bill_excel(
     r += 3
     now_str = now_ist()
     put(r, 1, f"PRINTED DATE: {now_str.strftime('%d.%m.%Y')} | TIME: {now_str.strftime('%I:%M %p')}", size=10)
-    put(r, 2, "Authorized Signatory & Hospital Stamp", bold=True, align="right", end=last)
+    put(r, max(2, last - 3), "Authorized Signatory & Hospital Stamp", bold=True, align="center", end=last)
+    r += 1
+    put(r, 1, f"PREPARED BY: {str(auth_staff or '').upper()}", size=10)
 
     if long_stay:
         from openpyxl.worksheet.pagebreak import Break
@@ -1508,10 +1510,8 @@ def generate_breakup_bill_docx(pt_obj: dict, bill_date: str, breakup_items: list
     words = tbl.rows[-1].cells[0].merge(tbl.rows[-1].cells[1])
     cell(words, amount_to_words_inr(grand_tot), WD_ALIGN_PARAGRAPH.CENTER)
 
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p.paragraph_format.space_before = Pt(60)
-    p.add_run("DR. K V RAM KUMAR MD\nLAKSHMI GAYATRI HOSPITAL\nAuthorized Signatory & Hospital Stamp").bold = True
+    _signature(doc, ["DR. K V RAM KUMAR MD", "LAKSHMI GAYATRI HOSPITAL", "Authorized Signatory & Hospital Stamp"], before=60, bold=True)
+    _printed_by(doc)
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()
@@ -1817,6 +1817,7 @@ def _build_discharge_summary_docx(pt: dict, summary: dict) -> bytes:
         if t.strip():
             _line(doc, t.strip(), indent=50)
     _line(doc, "(PTO)", align=WD_ALIGN_PARAGRAPH.RIGHT, before=24)
+    _printed_by(doc)
     return _docx_bytes(doc)
 
 
@@ -1831,23 +1832,24 @@ def _build_discharge_medicines_docx(meds: list, summary: dict) -> bytes:
     for m in meds:
         m = _clean_med(m)
         syrup_dose = m["type"] == "SYP" and m["dose"]
-        head = f"{m['type']}: {m['name']}"
-        if m["dose"] and not syrup_dose:
-            head += f"\t{m['dose']}"
-        if m["note"]:
-            head += f"     {m['note']}"
-        _line(doc, head, indent=28, tabs=(105,), before=16 if first else 10).paragraph_format.keep_with_next = True
-        first = False
+        name = f"{m['type']}: {m['name']}" + (f"  {m['note']}" if m["note"] else "")
+        dose = "" if syrup_dose else m["dose"]
         slots = [(m["dose"] if syrup_dose else t) if m[k] else "" for t, k in (("MOR", "mor"), ("AFT", "aft"), ("NIGHT", "night"))]
         if syrup_dose and not any(slots):
             slots = [m["dose"], "", ""]
-        days = f"({m['days']})" if m["days"] else ""
-        if any(slots) or days:
-            _line(doc, "\t".join(slots + [days]), indent=41, tabs=(72, 103, 134), before=3)
+        row = "\t".join([dose] + slots + [f"({m['days']})" if m["days"] else ""])
+        stops = (76, 100, 117, 134, 150)  # dosage, MOR, AFT, NIGHT, days
+        gap = 16 if first else 12
+        first = False
+        if len(name) > 27:  # long name: dosage and timings go on the next line
+            _line(doc, name, indent=10, before=gap).paragraph_format.keep_with_next = True
+            _line(doc, "\t" + row, indent=10, tabs=stops, before=2)
+        else:
+            _line(doc, name + "\t" + row, indent=10, tabs=stops, before=gap)
     _line(doc, val("diet_advice"), indent=28, before=22)
     _line(doc, val("follow_up_date"), indent=28, before=14)
-    _line(doc, "Dr K V RAM KUMAR", align=WD_ALIGN_PARAGRAPH.RIGHT, before=70)
-    _line(doc, "LAKSHMI GAYATRI HOSPITAL", align=WD_ALIGN_PARAGRAPH.RIGHT)
+    _signature(doc, ["Dr K V RAM KUMAR", "LAKSHMI GAYATRI HOSPITAL"], before=70)
+    _printed_by(doc)
     return _docx_bytes(doc)
 
 
@@ -1859,6 +1861,73 @@ def _remember_bill(ip_no: str, kind: str, data: bytes):
     """Keeps the bill exactly as prepared on the Billing page, for the ZIP."""
     tx = get_patient_entries(ip_no, {"ip_no": ip_no}, load_data().get("entries", []))
     st.session_state.setdefault("bill_cache", {}).setdefault(str(ip_no), {})[kind] = (_bill_signature(tx), data)
+
+
+def _staff_name() -> str:
+    return str(st.session_state.get("locked_staff", "") or "").upper()
+
+
+def _printed_by(doc):
+    """Date, time and staff name at the bottom left of every Word file."""
+    now = now_ist()
+    _line(doc, f"PRINTED DATE: {now.strftime('%d.%m.%Y')}  |  TIME: {now.strftime('%I:%M %p')}", before=30).runs[0].font.size = Pt(9)
+    _line(doc, f"PREPARED BY: {_staff_name()}").runs[0].font.size = Pt(9)
+
+
+def _signature(doc, lines, before=60, bold=False):
+    """Signature block on the right side, each line centred under the other."""
+    sec = doc.sections[0]
+    indent = (sec.page_width - sec.left_margin - sec.right_margin) / 36000 - 80  # mm, block is 80 mm wide
+    for i, text in enumerate(lines):
+        p = _line(doc, text, indent=indent, align=WD_ALIGN_PARAGRAPH.CENTER, before=before if i == 0 else 0, bold=bold)
+        p.paragraph_format.keep_with_next = i < len(lines) - 1
+
+
+def _build_slip_docx(title: str, rows: list) -> bytes:
+    from docx.shared import Mm
+    doc = _new_discharge_doc()
+    head = _line(doc, title, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    head.runs[0].font.size = Pt(15)
+    head.paragraph_format.space_after = Pt(14)
+    tbl = doc.add_table(rows=len(rows), cols=2)
+    tbl.style = "Table Grid"
+    for row, (label, value) in zip(tbl.rows, rows):
+        row.cells[0].width, row.cells[1].width = Mm(55), Mm(105)
+        for cell, text, bold in ((row.cells[0], label, True), (row.cells[1], str(value or "-"), False)):
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(4)
+            p.add_run(text).bold = bold
+    _signature(doc, ["Authorized Signatory", "LAKSHMI GAYATRI HOSPITAL"], before=50)
+    _printed_by(doc)
+    return _docx_bytes(doc)
+
+
+def _slip_files(pt: dict, tx: list) -> dict:
+    """Admission slip plus one receipt for every payment of this patient."""
+    money = lambda t: num(t.get("cash", 0)) + num(t.get("phonepe", 0))
+    ip_no = str(pt.get("ip_no", "")).strip()
+    name = str(pt.get("patient_name", "")).upper()
+    paid = [t for t in tx if money(t) > 0]
+    files = {"00_Admission_Slip.docx": _build_slip_docx("IN-PATIENT ADMISSION SLIP", [
+        ("IP Number", ip_no), ("Admit Date", pt.get("admit_date")), ("Patient Name", name),
+        ("Age / Sex", str(pt.get("age_sex", "")).upper()), ("Room / Bed", pt.get("unit_id")),
+        ("Mobile Number", pt.get("phone")), ("Aadhar Number", pt.get("aadhar_no")),
+        ("Consulting Doctor", pt.get("doctor_name")), ("Address", pt.get("address")),
+        ("Reg Fee", f"Rs. {int(num(pt.get('reg_fee', 0))):,}"),
+        ("Total Paid Till Date", f"Rs. {int(round(sum(money(t) for t in paid))):,}"),
+    ])}
+    for i, t in enumerate(paid, start=1):
+        cash, upi = int(round(num(t.get("cash", 0)))), int(round(num(t.get("phonepe", 0))))
+        mode = " + ".join(x for x in (f"Cash Rs. {cash:,}" if cash else "", f"PhonePe / UPI Rs. {upi:,}" if upi else "") if x)
+        notes = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(t.get("description", ""))).strip()
+        safe_date = re.sub(r"[^0-9A-Za-z-]+", "-", str(t.get("date", "")))
+        files[f"Receipts/{i:02d}_Receipt_{safe_date}.docx"] = _build_slip_docx("HOSPITAL PAYMENT RECEIPT", [
+            ("Receipt / Entry ID", t.get("entry_id")), ("Payment Date", t.get("date")), ("IP Number", ip_no),
+            ("Patient Name", name), ("Room / Bed", pt.get("unit_id")), ("Payment Mode", mode),
+            ("Amount Paid", f"Rs. {cash + upi:,}"), ("Amount in Words", amount_to_words_inr(cash + upi)),
+            ("Particulars", f"{t.get('entry_type', '')} - {notes}"),
+        ])
+    return files
 
 
 def _build_complete_patient_zip(pt: dict, pt_entries_list: list, meds: list, summary: dict, rate_map: dict, room_map: dict, active_staff: str) -> tuple[bytes, str]:
@@ -1892,6 +1961,7 @@ def _build_complete_patient_zip(pt: dict, pt_entries_list: list, meds: list, sum
         "05_Discharge_Summary.docx": _build_discharge_summary_docx(pt, summary),
         "06_Discharge_Medicines.docx": _build_discharge_medicines_docx(meds, summary),
     }
+    files.update(_slip_files(pt, tx))
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for fname, data in files.items():
@@ -2078,7 +2148,7 @@ def _build_patient_folder_zip(pt: dict, entries_df, meds: list, summary: dict) -
     return zip_buf.getvalue(), f"{folder_name}.zip"
 
 def _render_discharge_summary_page(patients_df, entries_df):
-    st.caption("Consultant: **DR. K V RAM KUMAR MD** — Editable discharge summary & IP-Name folder ZIP export.")
+    st.caption("Consultant: **DR. K V RAM KUMAR MD** — Editable discharge summary.")
     if patients_df is None or patients_df.empty:
         st.info("No IP patients available.")
         return
@@ -2115,19 +2185,9 @@ def _render_discharge_summary_page(patients_df, entries_df):
     summary.update({"diagnosis": diag, "consultants": cons, "condition_at_discharge": cond, "investigations": inv,
                     "treatment": treat, "diet_advice": diet, "discharge_summary": course, "follow_up_date": fup})
 
-    pt_entries = entries_df[entries_df["ip_no"].astype(str) == ip_no] if (entries_df is not None and not entries_df.empty and "ip_no" in entries_df.columns) else None
-    pt_entries_list = pt_entries.to_dict('records') if (pt_entries is not None and not pt_entries.empty) else []
-    zip_bytes, zip_name = _build_complete_patient_zip(pt, pt_entries_list, meds, summary, globals().get('rate_map', {}), globals().get('room_map', {}), globals().get('active_staff', 'RECEPTION'))
-    st.download_button(
-        label=f"📦 Download Folder ZIP ({zip_name})",
-        data=zip_bytes,
-        file_name=zip_name,
-        mime="application/zip",
-        key=f"ds_zip_{ip_no}",
-    )
 
 def _render_discharge_medicines_page(patients_df, entries_df):
-    st.caption("Manage discharge medications (Add / Remove / Edit) and export IP-Name folder ZIP.")
+    st.caption("Manage discharge medications (Add / Remove / Edit).")
     if patients_df is None or patients_df.empty:
         st.info("No IP patients available.")
         return
@@ -2211,16 +2271,6 @@ def _render_discharge_medicines_page(patients_df, entries_df):
     ip_meds[ip_no] = [_clean_med(r) for r in edited.fillna("").to_dict("records")]
     meds = _get_patient_discharge_meds(ip_no)
 
-    pt_entries = entries_df[entries_df["ip_no"].astype(str) == ip_no] if (entries_df is not None and not entries_df.empty and "ip_no" in entries_df.columns) else None
-    pt_entries_list = pt_entries.to_dict('records') if (pt_entries is not None and not pt_entries.empty) else []
-    zip_bytes, zip_name = _build_complete_patient_zip(pt, pt_entries_list, meds, summary, globals().get('rate_map', {}), globals().get('room_map', {}), globals().get('active_staff', 'RECEPTION'))
-    st.download_button(
-        label=f"📦 Download Folder ZIP ({zip_name})",
-        data=zip_bytes,
-        file_name=zip_name,
-        mime="application/zip",
-        key=f"dm_zip_{ip_no}",
-    )
 
 PAGES = [
     "🏠 Home",
@@ -3790,11 +3840,12 @@ elif cur_page == "💸 Expenditure & Handover":
 elif cur_page == "📂 Discharged Archive & Settings":
     render_back_bar("📂 Discharged Archive, Audit Records & Master Settings")
 
-    h_tab1, h_tab2, h_tab3, h_tab4, h_tab5 = st.tabs([
+    h_tab1, h_tab2, h_tab3, h_tab4, h_zip, h_tab5 = st.tabs([
         "📁 Discharged Patients & Reprint",
         "💳 All Ledger Entries (Edit)",
         "💸 Expenses & Handovers",
         "👨‍⚕️ Referral Doctors (Add / Remove)",
+        "📦 All Bills ZIP",
         "⚙️ Tariffs & Rooms",
     ])
 
@@ -4094,6 +4145,27 @@ elif cur_page == "📂 Discharged Archive & Settings":
                     st.session_state["custom_ref_doctors"] = custom_list
                     st.success(f"Removed **{del_dr_sel}** from active list!")
                     st.rerun()
+
+    with h_zip:
+        st.markdown("#### 📦 Patient's All Bills — one ZIP")
+        zip_pts = discharged_pts[::-1] + active_pts
+        if not zip_pts:
+            st.info("No patients yet.")
+        else:
+            zi = st.selectbox("Select Patient", range(len(zip_pts)), key="zip_pt_sel",
+                              format_func=lambda i: f"{zip_pts[i].get('ip_no')} — {zip_pts[i].get('patient_name')} ({zip_pts[i].get('status')})")
+            zpt = zip_pts[zi]
+            zip_ip = str(zpt.get("ip_no", "")).strip()
+            zmeds = _get_patient_discharge_meds(zip_ip)
+            if not zmeds:
+                st.warning("Discharge medicines ఇంకా పెట్టలేదు. Discharge Medicines పేజీలో పెట్టాక ZIP తయారు చేయండి.")
+            if st.button("🛠️ Prepare ZIP", type="primary", key="zip_make"):
+                data_z, name_z = _build_complete_patient_zip(
+                    zpt, [], zmeds, _get_patient_summary_data(zpt), rate_map, room_map, active_staff)
+                st.session_state["ready_zip"] = (zip_ip, name_z, data_z)
+            ready = st.session_state.get("ready_zip")
+            if ready and ready[0] == zip_ip:
+                st.download_button(f"📥 Download {ready[1]}", data=ready[2], file_name=ready[1], mime="application/zip", key="zip_dl")
 
     with h_tab5:
         t1, t2 = st.columns(2)
