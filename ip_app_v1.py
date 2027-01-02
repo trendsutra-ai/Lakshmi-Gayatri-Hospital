@@ -1,5 +1,6 @@
 import base64
 import io
+import html as html_lib
 import os
 import re
 import zipfile
@@ -1886,6 +1887,13 @@ def _signature(doc, lines, before=60, bold=False):
 def _build_slip_docx(title: str, rows: list) -> bytes:
     from docx.shared import Mm
     doc = _new_discharge_doc()
+    doc.sections[0].top_margin = Mm(15)  # printed on plain paper, with our own header
+    name_line = _line(doc, HOSPITAL_NAME, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    name_line.runs[0].font.size = Pt(18)
+    _line(doc, HOSPITAL_ADDRESS, align=WD_ALIGN_PARAGRAPH.CENTER).runs[0].font.size = Pt(9.5)
+    contact = _line(doc, HOSPITAL_CONTACT, align=WD_ALIGN_PARAGRAPH.CENTER)
+    contact.runs[0].font.size = Pt(9.5)
+    contact.paragraph_format.space_after = Pt(16)
     head = _line(doc, title, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
     head.runs[0].font.size = Pt(15)
     head.paragraph_format.space_after = Pt(14)
@@ -1921,13 +1929,82 @@ def _slip_files(pt: dict, tx: list) -> dict:
         mode = " + ".join(x for x in (f"Cash Rs. {cash:,}" if cash else "", f"PhonePe / UPI Rs. {upi:,}" if upi else "") if x)
         notes = re.sub(r"\s*\[Adv:[^\]]*\]", "", str(t.get("description", ""))).strip()
         safe_date = re.sub(r"[^0-9A-Za-z-]+", "-", str(t.get("date", "")))
-        files[f"Receipts/{i:02d}_Receipt_{safe_date}.docx"] = _build_slip_docx("HOSPITAL PAYMENT RECEIPT", [
+        pay_name = _payment_name(t)
+        safe_name = re.sub(r"[^0-9A-Za-z]+", "_", pay_name)
+        files[f"Receipts/{i:02d}_{safe_name}_{safe_date}.docx"] = _build_slip_docx(f"{pay_name.upper()} RECEIPT", [
+            ("Payment For", pay_name),
             ("Receipt / Entry ID", t.get("entry_id")), ("Payment Date", t.get("date")), ("IP Number", ip_no),
             ("Patient Name", name), ("Room / Bed", pt.get("unit_id")), ("Payment Mode", mode),
             ("Amount Paid", f"Rs. {cash + upi:,}"), ("Amount in Words", amount_to_words_inr(cash + upi)),
             ("Particulars", f"{t.get('entry_type', '')} - {notes}"),
         ])
     return files
+
+
+def _payment_name(t: dict) -> str:
+    """What this payment was for: registration, advance, medicine, lab or settlement."""
+    text = f"{t.get('entry_type', '')} {re.sub(r'\[Adv:[^\]]*\]', '', str(t.get('description', '')))}".lower()
+    dept = "Medicine" if "medicine" in text else ("Lab" if re.search(r"\b(lab|scan)", text) else "")
+    if re.search(r"\breg(istration)?\b", text):
+        return "Registration Fee"
+    if "settlement" in text:
+        return f"{dept or 'Hospital'} Final Settlement"
+    if dept:
+        return f"{dept} Payment"
+    return "Advance"
+
+
+def _print_footer_html() -> str:
+    now = now_ist()
+    return (f"<div style='margin-top:34px;font-size:11px;'>PRINTED DATE: {now.strftime('%d.%m.%Y')} | TIME: {now.strftime('%I:%M %p')}"
+            f"<br/>PREPARED BY: {html_lib.escape(_staff_name())}</div>")
+
+
+def _discharge_summary_html(pt: dict, summary: dict) -> str:
+    val = lambda k: html_lib.escape(str(summary.get(k, "") or "").strip().upper())
+    up = lambda v: html_lib.escape(str(v or "").upper())
+    dis = str(pt.get("discharge_date", "") or "").strip() or today_ddmmyyyy()
+    lines = lambda k: val(k).replace("\n", "<br/>")
+    row = lambda a, b: f"<div style='display:flex;justify-content:space-between;gap:12px;'><span>{a}</span><span>{b}</span></div>"
+    block = lambda label, body, top=16: f"<div style='display:flex;margin-top:{top}px;'><div style='width:150px;flex:none;'>{label}</div><div>{body}</div></div>"
+    return (
+        "<div style='font-size:13.5px;line-height:1.55;padding:0 8mm;'>"
+        "<div style='text-align:center;font-weight:800;font-size:18px;margin-bottom:22px;'>DISCHARGE SUMMARY</div>"
+        + row(f"PATIENT NAME: {up(pt.get('patient_name'))}", f"AGE/SEX: {up(pt.get('age_sex'))}")
+        + f"<div>IPNO: {up(pt.get('ip_no'))}</div>"
+        + row(f"DATE OF ADMISSION: {_long_date(pt.get('admit_date', ''))}", f"DATE OF DISCHARGE: {_long_date(dis)}")
+        + block("DIAGNOSE:", val("diagnosis"))
+        + block("CONSULTANT:", lines("consultants"))
+        + f"<div style='text-indent:45mm;text-align:justify;margin-top:28px;'>{val('discharge_summary')}</div>"
+        + block("INVESTIGATIONS:", val("investigations"), 36)
+        + block("TREATMENT GIVEN:", lines("treatment"), 36)
+        + "<div style='text-align:right;margin-top:24px;'>(PTO)</div>"
+        + _print_footer_html() + "</div>"
+    )
+
+
+def _discharge_medicines_html(meds: list, summary: dict) -> str:
+    val = lambda k: html_lib.escape(str(summary.get(k, "") or "").strip().upper())
+    rows = ""
+    for m in meds:
+        m = _clean_med(m)
+        syrup = m["type"] == "SYP" and m["dose"]
+        slots = [(m["dose"] if syrup else t) if m[k] else "" for t, k in (("MOR", "mor"), ("AFT", "aft"), ("NIGHT", "night"))]
+        if syrup and not any(slots):
+            slots = [m["dose"], "", ""]
+        cells = [f"{m['type']}: {m['name']}" + (f"  {m['note']}" if m["note"] else ""), "" if syrup else m["dose"],
+                 *slots, f"({m['days']})" if m["days"] else ""]
+        rows += "<tr>" + "".join(f"<td>{html_lib.escape(c)}</td>" for c in cells) + "</tr>"
+    return (
+        "<style>.med td{border:none;font-size:13.5px;padding:6px 4px;vertical-align:top;}</style>"
+        "<div style='font-size:13.5px;line-height:1.55;padding:0 8mm;'>"
+        f"<div>CONDITION AT DISCHARGE:</div><div style='margin:12px 0 0 30mm;'>{val('condition_at_discharge')}</div>"
+        "<div style='margin:30px 0 8px;'>DISCHARGE MEDICATION:</div>"
+        f"<table class='med' style='margin-left:6mm;width:96%;'>{rows}</table>"
+        f"<div style='margin:22px 0 0 10mm;'>{val('diet_advice')}</div><div style='margin:12px 0 0 10mm;'>{val('follow_up_date')}</div>"
+        "<div style='width:80mm;margin:64px 0 0 auto;text-align:center;'>Dr K V RAM KUMAR<br/>LAKSHMI GAYATRI HOSPITAL</div>"
+        + _print_footer_html() + "</div>"
+    )
 
 
 def _build_complete_patient_zip(pt: dict, pt_entries_list: list, meds: list, summary: dict, rate_map: dict, room_map: dict, active_staff: str) -> tuple[bytes, str]:
@@ -2185,6 +2262,8 @@ def _render_discharge_summary_page(patients_df, entries_df):
     summary.update({"diagnosis": diag, "consultants": cons, "condition_at_discharge": cond, "investigations": inv,
                     "treatment": treat, "diet_advice": diet, "discharge_summary": course, "follow_up_date": fup})
 
+    st.markdown("#### 🖨️ Print Discharge Summary")
+    render_print_html(f"Discharge Summary — {ip_no}", _discharge_summary_html(pt, summary), get_logo_b64(), letterhead_mode=True)
 
 def _render_discharge_medicines_page(patients_df, entries_df):
     st.caption("Manage discharge medications (Add / Remove / Edit).")
@@ -2270,6 +2349,9 @@ def _render_discharge_medicines_page(patients_df, entries_df):
     )
     ip_meds[ip_no] = [_clean_med(r) for r in edited.fillna("").to_dict("records")]
     meds = _get_patient_discharge_meds(ip_no)
+
+    st.markdown("#### 🖨️ Print Discharge Medicines")
+    render_print_html(f"Discharge Medicines — {ip_no}", _discharge_medicines_html(meds, summary), get_logo_b64(), letterhead_mode=True)
 
 
 PAGES = [
